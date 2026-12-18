@@ -6,13 +6,15 @@
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;font-size:13px;color:#1c2430;background:#e9edf2;display:flex;flex-direction:column;min-width:1280px}
+body{font-family:"Malgun Gothic","맑은 고딕",system-ui,sans-serif;font-size:13px;color:#1c2430;background:#e9edf2;display:flex;flex-direction:column;min-width:900px}
 header{display:flex;align-items:baseline;gap:14px;padding:8px 16px;background:#1f2b3a;color:#fff}
 header h1{font-size:17px;margin:0;font-weight:700}
 #build{font-size:12px;color:#9fb3c8}
 #fileInfo{font-size:12px;color:#d5dee8;margin-left:auto}
 main{flex:1;display:flex;min-height:0}
-#left{width:430px;overflow:auto;padding:8px;flex:none}
+#left{width:430px;flex:none;display:flex;flex-direction:column;min-height:0}
+#leftScroll{flex:1;overflow:auto;padding:8px 8px 0;min-height:0}
+#applyCard{margin:0 8px 8px;flex:none;border-color:#9fb3c8;box-shadow:0 -2px 6px rgba(31,43,58,.12)}
 #right{width:400px;overflow:auto;padding:8px;flex:none}
 #outTbl td:first-child,#outTbl button,#sumBox td:first-child,#sumBox th{white-space:nowrap}
 #outTbl td:first-child{max-width:130px;overflow:hidden;text-overflow:ellipsis}
@@ -70,6 +72,17 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 #pop .row{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 #pop button.on{background:#1f6feb;color:#fff;border-color:#1f6feb}
 .muted{color:#66727f}
+.opts .grp{grid-column:1/-1;font-weight:700;color:#3b4b5e;border-bottom:1px solid #d5dbe2;padding:6px 0 2px;margin-top:2px}
+.opts .grp:first-child{padding-top:0;margin-top:0}
+#szTbl td:last-child{min-width:96px}
+#szTbl th,#szTbl td{padding:3px 4px}
+/* 좁은 창(화면 절반 등): 오른쪽 칸을 왼쪽 칸 아래로 내려 미리보기 자리를 지킨다 */
+@media (max-width:1250px){
+  main{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:minmax(0,58fr) minmax(0,42fr)}
+  #left{width:auto;grid-column:1;grid-row:1}
+  #right{width:auto;grid-column:1;grid-row:2;border-top:2px solid #b9c3cf}
+  #center{grid-column:2;grid-row:1/3}
+}
 </style>
 </head>
 <body>
@@ -78,6 +91,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 </header>
 <main>
 <section id="left">
+<div id="leftScroll">
   <div class="card">
     <h2>1. 도면 파일</h2>
     <div id="drop">여기에 .dxf 파일을 끌어다 놓으세요<br>
@@ -86,22 +100,30 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
     <div id="fileMsg" class="muted">오토캐드 2000 형식(ASCII) DXF를 읽습니다. 파일은 이 PC 밖으로 나가지 않습니다.</div>
   </div>
   <div class="card">
-    <h2>2. 옵션</h2>
+    <h2>2. 레이어</h2>
+    <table id="layerTbl"><thead><tr><th title="체크한 레이어만 출력합니다.">출력</th><th>DXF 레이어</th><th class="num">객체</th><th title="동박: 패드는 플래시, 배선은 선으로 복원 / 면: 그린 모양 그대로(솔더마스크 등) / 선: 외곽선을 선으로 따라 그림(외형 등)">규칙</th></tr></thead><tbody><tr><td colspan="4" class="muted">도면을 열면 표시됩니다.</td></tr></tbody></table>
+  </div>
+  <div class="card">
+    <h2>3. 옵션</h2>
     <div class="opts">
+      <div class="grp">도면</div>
       <label for="oUnit">도면 단위</label>
       <select id="oUnit" title="자동: DXF의 $INSUNITS 값을 따르고, 없으면 mm로 봅니다."><option value="auto">자동 (없으면 mm)</option><option value="mm">mm</option><option value="inch">inch</option></select>
       <label for="oOrigin">원점</label>
       <select id="oOrigin"><option value="ll" selected>전체 좌측 하단 = 0,0</option><option value="dxf">DXF 좌표 그대로</option></select>
+      <div class="grp">패드·배선 판정</div>
       <label for="oRatio">패드 판정 비율 (긴 변÷짧은 변 이하)</label><input type="number" id="oRatio" value="4" min="1" step="0.5">
       <label for="oTouchPad" title="비율이 기준을 넘는 길쭉한 사각형이라도, 자기보다 좁은 객체(배선)가 변에 맞닿아 있으면 패드로 봅니다. 끄면 비율만으로 판정해 그런 사각형은 배선이 됩니다.">더 좁은 객체가 맞닿으면 패드로 보기</label><input type="checkbox" id="oTouchPad" checked>
+      <label for="oAllVoid" title="동박 안의 폴리선은 빈 곳, 그 안은 다시 동박… 처럼 바깥 객체와 반대로 번갈아 처리합니다. 객체마다 눌러서 바꿀 수 있습니다.">안쪽 폴리선을 빈 곳·동박 번갈아</label><input type="checkbox" id="oAllVoid" checked>
+      <label for="oPadCut" title="패드와 배선이 한 닫힌 폴리선으로 그려져 있으면, 네 모서리가 직각인 사각 패드(0/90°)를 떼어 내 플래시로 냅니다. 남은 부분은 배선으로 복원합니다.">배선과 합쳐진 사각 패드 떼어내기</label><input type="checkbox" id="oPadCut" checked>
+      <div class="grp">형상 비교·조리개</div>
       <label for="oGrid">형상 비교 격자 (mm)</label><input type="number" id="oGrid" value="0.002" min="0.0005" step="0.001">
       <label for="oThr">형상 차이 경고 기준 (mm)</label><input type="number" id="oThr" value="0.005" min="0.0005" step="0.001">
       <label for="oApTol">조리개 공유 허용 오차 (mm)</label><input type="number" id="oApTol" value="0.0001" min="0.000001" step="0.0001">
       <label for="oEllN">타원 다각형 분할 수</label><input type="number" id="oEllN" value="48" min="12" max="360" step="4">
       <label for="oNoMacro">매크로(AM) 대신 영역으로 내기</label><input type="checkbox" id="oNoMacro">
       <label for="oFillPoly" title="꺾임 R 배선의 모서리 채움 영역은 호(G02/G03)로 적어 파일을 줄입니다. CAM이 영역 안의 호를 잘못 읽으면 켜세요.">채움 영역의 호를 꺾은선으로 내기</label><input type="checkbox" id="oFillPoly">
-      <label for="oAllVoid" title="동박 안의 폴리선은 빈 곳, 그 안은 다시 동박… 처럼 바깥 객체와 반대로 번갈아 처리합니다. 객체마다 눌러서 바꿀 수 있습니다.">안쪽 폴리선을 빈 곳·동박 번갈아</label><input type="checkbox" id="oAllVoid" checked>
-      <label for="oPadCut" title="패드와 배선이 한 닫힌 폴리선으로 그려져 있으면, 네 모서리가 직각인 사각 패드(0/90°)를 떼어 내 플래시로 냅니다. 남은 부분은 배선으로 복원합니다.">배선과 합쳐진 사각 패드 떼어내기</label><input type="checkbox" id="oPadCut" checked>
+      <div class="grp">외형·글자·열린 선</div>
       <label for="oOutW">외형 선폭 (mm)</label><input type="number" id="oOutW" value="0.1" min="0.001" step="0.05">
       <label for="oTextOn" title="TEXT·MTEXT·속성 글자를 출력합니다. 아래에서 트루타입 글꼴(.ttf)을 불러오면 그 글꼴의 글자 윤곽을 그대로 채워진 영역으로 냅니다(굵기·모양이 캐드와 같음). 글꼴을 불러오지 않으면 변환기 안의 단순한 획 글꼴(영문·숫자·기호)로 그려 선으로 냅니다(위치·높이는 같지만 모양이 다름).">TEXT·MTEXT 글자 내기</label><input type="checkbox" id="oTextOn" checked>
       <label for="oTextPct" id="lblTextPct" title="글꼴을 불러오지 않았을 때 쓰는 내장 획 글꼴의 선 굵기입니다. 글꼴 파일을 불러오면 글자를 윤곽 그대로 채워 내므로 이 칸은 숨겨집니다.">글자 선폭 (내장 획 글꼴, 높이의 %)</label><input type="number" id="oTextPct" value="10" min="1" max="50" step="1">
@@ -114,19 +136,10 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       </div>
       <label for="oOpenOn" title="오토캐드에서 분해한 글자처럼, 동박·면 규칙 층의 열린 선(선·호·열린 폴리선)을 둥근 조리개 선으로 냅니다. 끄면 무시 목록에 남습니다. 선 규칙 층은 이 옵션과 상관없이 선으로 냅니다.">동박·면 층의 열린 선을 선으로 내기</label><input type="checkbox" id="oOpenOn" checked>
       <label for="oOpenW">열린 선 선폭 (mm)</label><input type="number" id="oOpenW" value="0.1" min="0.001" step="0.05">
+      <div class="grp">큰 도면</div>
       <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 미리보기에는 대표 칸의 결과를 모든 자리에 놓아 패널 전체가 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
       <label for="oGiantBy" title="칸 단위 변환에서 칸을 나누는 기준. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
     </div>
-  </div>
-  <div class="card">
-    <h2>3. 레이어</h2>
-    <table id="layerTbl"><thead><tr><th title="체크한 레이어만 출력합니다.">출력</th><th>DXF 레이어</th><th class="num">객체</th><th title="동박: 패드는 플래시, 배선은 선으로 복원 / 면: 그린 모양 그대로(솔더마스크 등) / 선: 외곽선을 선으로 따라 그림(외형 등)">규칙</th></tr></thead><tbody><tr><td colspan="4" class="muted">도면을 열면 표시됩니다.</td></tr></tbody></table>
-  </div>
-  <div class="card" id="applyCard">
-    <button id="btnConvert" class="primary" disabled>변환</button>
-    <label style="margin-left:10px" title="켜면 레이어 지정이나 옵션을 바꿀 때마다 바로 변환합니다. 작은 도면에서 편합니다."><input type="checkbox" id="oAuto"> 설정을 바꾸면 바로 변환</label>
-    <label style="margin-left:10px" title="배선 복원과 형상 비교를 CPU 코어 여러 개에 나눠 계산합니다(객체가 많을 때만). 결과는 한 코어로 할 때와 같습니다. 문제가 있으면 끄세요."><input type="checkbox" id="oPar" checked> 여러 코어 사용<span id="coreN"></span></label>
-    <div id="applyMsg" class="muted" style="margin-top:6px;line-height:1.5">도면을 열고 레이어의 출력·규칙과 옵션을 정한 뒤 "변환"을 누르세요.</div>
   </div>
   <div class="card">
     <h2>4. 출력 파일</h2>
@@ -149,6 +162,13 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
     <div style="margin-top:8px"><button id="btnOdbTgz" class="primary" disabled>ODB++ 내려받기 (.tgz)</button> <button id="btnOdbZip" disabled>ODB++ (.zip)</button></div>
     <div id="odbMsg" class="muted" style="margin-top:6px;line-height:1.5">변환 결과(선·플래시·영역)를 ODB++ 폴더 구조로 적습니다. 만든 뒤 다시 읽어 변환 결과와 요소 하나하나 대조합니다. 층 이름·좌우 반전은 위 표를 따릅니다. 작업 이름은 DXF 파일 이름에서 나옵니다.</div>
     </div>
+  </div>
+</div>
+  <div class="card" id="applyCard">
+    <button id="btnConvert" class="primary" disabled>변환</button>
+    <label style="margin-left:10px" title="켜면 레이어 지정이나 옵션을 바꿀 때마다 바로 변환합니다. 작은 도면에서 편합니다."><input type="checkbox" id="oAuto"> 설정을 바꾸면 바로 변환</label>
+    <label style="margin-left:10px" title="배선 복원과 형상 비교를 CPU 코어 여러 개에 나눠 계산합니다(객체가 많을 때만). 결과는 한 코어로 할 때와 같습니다. 문제가 있으면 끄세요."><input type="checkbox" id="oPar" checked> 여러 코어 사용<span id="coreN"></span></label>
+    <div id="applyMsg" class="muted" style="margin-top:6px;line-height:1.5">도면을 열고 레이어의 출력·규칙과 옵션을 정한 뒤 "변환"을 누르세요.</div>
   </div>
 </section>
 <section id="center">
@@ -177,7 +197,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-0600';
+const BUILD = '1221-0700';
 
 /* ================================================================
  * 1. 기하 기본
@@ -240,7 +260,24 @@ function flattenPath(pts, tol) {
 function polyArea(f) { let a = 0; for (let i = 0, n = f.length; i < n; i++) { const p = f[i], q = f[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
 function bboxOf(f) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of f) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; }
 function bbHit(a, b, m) { m = m || 0; return a[0] <= b[2] + m && b[0] <= a[2] + m && a[1] <= b[3] + m && b[1] <= a[3] + m; }
-function pip(f, x, y) { let c = false; for (let i = 0, n = f.length, j = n - 1; i < n; j = i++) { const a = f[i], b = f[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+// 점이 다각형 안인가(짝홀 규칙). 꼭짓점이 많은 다각형(호를 잘게 편 외곽선 등)은 변을 y 구간별로 나눠 적어 두고, 그 구간에 걸친 변만 본다(결과는 전부 훑을 때와 같다).
+const PIP_C = new WeakMap(), PIP_MIN = 48;
+function pipIndex(f) {
+  const n = f.length; let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = f[i][1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const nb = Math.min(256, Math.max(4, Math.round(Math.sqrt(n) * 2))), hh = (y1 - y0) / nb || 1, B = []; for (let k = 0; k < nb; k++) B.push([]);
+  for (let i = 0, j = n - 1; i < n; j = i++) { const ya = f[i][1], yb = f[j][1]; if (ya === yb) continue;
+    const k0 = Math.max(0, Math.min(nb - 1, Math.floor((Math.min(ya, yb) - y0) / hh))), k1 = Math.max(0, Math.min(nb - 1, Math.floor((Math.max(ya, yb) - y0) / hh))); for (let k = k0; k <= k1; k++) B[k].push(i); }
+  return { y0, y1, hh, nb, B: B.map(q => Int32Array.from(q)) };
+}
+function pip(f, x, y) {
+  const n = f.length; let c = false;
+  if (n < PIP_MIN) { for (let i = 0, j = n - 1; i < n; j = i++) { const a = f[i], b = f[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  let ix = PIP_C.get(f); if (!ix) PIP_C.set(f, ix = pipIndex(f));
+  if (!(y >= ix.y0 && y < ix.y1)) return false; // 맨 아래보다 낮거나 맨 위 이상이면 걸치는 변이 없다
+  const E = ix.B[Math.max(0, Math.min(ix.nb - 1, Math.floor((y - ix.y0) / ix.hh)))];
+  for (let t = 0; t < E.length; t++) { const i = E[t], a = f[i], b = f[i ? i - 1 : n - 1]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+  return c;
+}
 function dSeg(x, y, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((x - x1) * dx + (y - y1) * dy) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return hyp(x - x1 - dx * t, y - y1 - dy * t); }
 function dBoundary(f, x, y) { let m = Infinity; for (let i = 0, n = f.length, j = n - 1; i < n; j = i++) { const d = dSeg(x, y, f[j][0], f[j][1], f[i][0], f[i][1]); if (d < m) m = d; } return m; }
 function inTol(s, x, y, tol) { const b = s.bbox; if (x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) return false; return pip(s.flat, x, y) || dBoundary(s.flat, x, y) <= tol; }
@@ -2634,6 +2671,7 @@ function giantView(R) {
     v.glob.sort((a, b) => a.lv - b.lv);
     for (const q of v.cls) {
       for (let i = 0; i < q.byLv.length; i++) if (!q.byLv[i]) q.byLv[i] = [];
+      q.one = -1; { let cnt = 0; q.byLv.forEach((a, i) => { if (a.length) { cnt++; q.one = i; } }); if (cnt !== 1) q.one = -1; }
       for (const s of q.shapes) { const b = s.bbox, m = Math.max(b[2] - b[0], b[3] - b[1]); if (m > q.maxS) q.maxS = m; if (!isFinite(q.bb[0]) || b[0] < q.bb[0]) q.bb[0] = b[0]; if (b[1] < q.bb[1] || !isFinite(q.bb[1])) q.bb[1] = b[1]; if (!(b[2] <= q.bb[2])) q.bb[2] = b[2]; if (!(b[3] <= q.bb[3])) q.bb[3] = b[3]; }
       const A = (q.bb[2] - q.bb[0]) * (q.bb[3] - q.bb[1]); q.cover = A > 0 ? Math.min(1, Math.max(0.12, q.cover / A)) : 0;
       let best = 0; for (const k in q.ar) if (q.ar[k] > best) { best = q.ar[k]; q.kind = k; } delete q.ar;
@@ -3310,7 +3348,7 @@ if (typeof document !== 'undefined') (function () {
   $('build').textContent = '빌드 ' + BUILD;
   const S = { dxf: null, base: null, fileName: '', giantMin: 300000, giantNote: '', layerTarget: {}, files: {}, odbNames: {}, filesEdited: {}, mirror: {}, overrides: {}, voids: {}, sizeRoles: {}, result: null, busy: false, pending: false };
   const V = { scale: 20, cx: 0, cy: 0, show: { cu1: true, cu2: true, mask: true, mask2: true, outline: true }, sels: [], box: null, flash: null, dpr: 1 };
-  window.__app = { S, V };
+  window.__app = { S, V, gvStat: () => { const R = S.result; if (!R || !R.base || !R.base.giant) return 0; let n = 0; for (const L of R.layers) { const gv = gviewOf(R, L.target); if (gv) for (const q of gv.cls) if (q.spr) n++; } return n; } }; // gvStat: 도장을 만들어 둔 종류 수(시험용)
   const KIND_COL = { stroke: '#34d17a', flash: '#ffb224', area: '#ff5aa8', fill: '#3fc1ff', text: '#f7e463' };
   // 종류별 색에서도 층을 구분한다: 동박 1 = 밝은 색, 동박 2 = 같은 색의 어두운 톤, 솔더마스크 = 옅은 톤
   const shade = (hex, k, w) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.substr(i, 2), 16); return Math.round(v * k + 255 * w).toString(16).padStart(2, '0'); }).join('');
@@ -3657,21 +3695,35 @@ if (typeof document !== 'undefined') (function () {
     const out = [], lod = 7 * V.dpr / V.scale;
     for (const q of gv.cls) { const b = q.bb; if (!(b[2] >= b[0])) continue; const a = [];
       for (let c = 0; c < q.n; c++) { const dx = q.dx[c], dy = q.dy[c]; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; a.push(c); }
-      if (a.length) out.push({ q, a, small: Math.max(b[2] - b[0], b[3] - b[1]) < lod }); }
+      if (a.length) { const m = Math.max(b[2] - b[0], b[3] - b[1]); out.push({ q, a, small: m < lod, stamp: m >= lod && m * V.scale <= 200 && a.length >= 12 }); } } // stamp = 같은 칸이 여러 번 보이고 화면에서 작다 → 한 번 그려 두고 찍는다
     return out;
+  }
+  // 종류 하나의 그림(도장): 지금 배율로 작은 캔버스에 한 번 그려 둔다. 배율이나 색이 바뀌면 다시 그린다.
+  function gvSprite(q, mode, key, paint) {
+    const k = V.scale + '|' + key, sp = q.spr || (q.spr = {}); if (sp[mode] && sp[mode].k === k) return sp[mode].cv;
+    const b = q.bb, c = document.createElement('canvas'); c.width = Math.ceil((b[2] - b[0]) * V.scale) + 2; c.height = Math.ceil((b[3] - b[1]) * V.scale) + 2;
+    const g = c.getContext('2d'), vx = VX, vy = VY; g.setTransform(V.scale, 0, 0, -V.scale, 1, 1); VX = b[0]; VY = b[3]; paint(g); VX = vx; VY = vy;
+    sp[mode] = { k, cv: c }; return c;
+  }
+  function gvStamp(o, e, spr) { // 화면 점에 맞춰 찍는다(반 점 안쪽으로 어긋날 수 있다 — 크게 확대하면 도장을 쓰지 않는다)
+    const q = e.q, b = q.bb, W = cv.width / 2, H = cv.height / 2; o.setTransform(1, 0, 0, 1, 0, 0);
+    for (const c of e.a) o.drawImage(spr, Math.round(W + (b[0] + q.dx[c] - V.cx) * V.scale) - 1, Math.round(H - (b[3] + q.dy[c] - V.cy) * V.scale) - 1);
+    o.setTransform(V.scale, 0, 0, -V.scale, W, H);
   }
   function drawGiant(o, gv, tg, vb, byLayer, px0) {
     const tiny = 1.5 * px0, vis = gvVisible(gv, vb), vx0 = VX, vy0 = VY; let lastCol = null;
     const colOf = k => { const c = byLayer ? layerCol(tg) : kindCol(tg, k); if (c !== lastCol) { o.fillStyle = o.strokeStyle = c; lastCol = c; } };
-    const one = it => { const b = it.bb, w = b[2] - b[0], h = b[3] - b[1]; colOf(it.kind);
-      if (w < tiny && h < tiny) { o.fillRect(b[0] - VX, b[1] - VY, Math.max(w, px0), Math.max(h, px0)); return; }
-      if (it.s) { pathOf(o, V.scale < 300 ? it.s.coarse : it.s.flat); o.fill(); } else drawAtom(o, it.a); };
+    const paint = (g, it) => { const b = it.bb, w = b[2] - b[0], h = b[3] - b[1];
+      if (w < tiny && h < tiny) { g.fillRect(b[0] - VX, b[1] - VY, Math.max(w, px0), Math.max(h, px0)); return; }
+      if (it.s) { pathOf(g, V.scale < 300 ? it.s.coarse : it.s.flat); g.fill(); } else drawAtom(g, it.a); };
+    const one = it => { colOf(it.kind); paint(o, it); };
     for (let lv = 0; lv <= gv.maxLv; lv++) { // 안쪽 깊이 순: 짝수 깊이는 칠하고 홀수 깊이(빈 곳)는 지운다
       o.globalCompositeOperation = lv % 2 ? 'destination-out' : 'source-over';
       for (const it of gv.glob) if (it.lv === lv && bbHit(it.bb, vb)) one(it);
       for (const e of vis) { const q = e.q, b = q.bb;
         if (e.small) { if (lv) continue; colOf(q.kind); o.globalAlpha = q.cover; const w = Math.max(b[2] - b[0], px0), h = Math.max(b[3] - b[1], px0); for (const c of e.a) o.fillRect(b[0] + q.dx[c] - VX, b[1] + q.dy[c] - VY, w, h); o.globalAlpha = 1; continue; }
         const items = q.byLv[lv]; if (!items || !items.length) continue;
+        if (e.stamp && q.one === lv) { gvStamp(o, e, gvSprite(q, 'f', tg + '|' + byLayer, g => { let last = null; for (const it of items) { const c = byLayer ? layerCol(tg) : kindCol(tg, it.kind); if (c !== last) { g.fillStyle = g.strokeStyle = c; last = c; } paint(g, it); } })); continue; }
         for (const c of e.a) { const dx = q.dx[c], dy = q.dy[c]; VX = vx0 - dx; VY = vy0 - dy; for (const it of items) { const t = it.bb; if (t[0] + dx > vb[2] || t[2] + dx < vb[0] || t[1] + dy > vb[3] || t[3] + dy < vb[1]) continue; one(it); } }
         VX = vx0; VY = vy0; }
     }
@@ -3736,7 +3788,9 @@ if (typeof document !== 'undefined') (function () {
       const gv = gviewOf(R, tg), ol = s => { if (s.bbox[2] - s.bbox[0] < 3 * px && s.bbox[3] - s.bbox[1] < 3 * px) return; ctx.setLineDash(s.isVoid || s.dup ? [4 * px, 3 * px] : []); pathOf(ctx, V.scale < 300 ? s.coarse : s.flat); ctx.stroke(); };
       if (gv) { // 칸 단위 변환: 대표 칸의 외곽선을 모든 자리에(둘레로만 넣은 칸은 그리지 않는다)
         const vx0 = VX, vy0 = VY; for (const s of gv.globShapes) if (bbHit(s.bbox, vb)) ol(s);
-        for (const e of gvVisible(gv, vb)) { const q = e.q; if (q.maxS < 3 * px) continue; for (const c of e.a) { const dx = q.dx[c], dy = q.dy[c]; VX = vx0 - dx; VY = vy0 - dy; for (const s of q.shapes) { const b = s.bbox; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; ol(s); } } }
+        for (const e of gvVisible(gv, vb)) { const q = e.q; if (q.maxS < 3 * px) continue;
+          if (e.stamp) { const lw = ctx.lineWidth, ss = ctx.strokeStyle; gvStamp(ctx, e, gvSprite(q, 'o', tg + '|' + ss, g => { g.lineWidth = lw; g.strokeStyle = ss; for (const s of q.shapes) { if (s.bbox[2] - s.bbox[0] < 3 * px && s.bbox[3] - s.bbox[1] < 3 * px) continue; g.setLineDash(s.isVoid || s.dup ? [4 * px, 3 * px] : []); pathOf(g, V.scale < 300 ? s.coarse : s.flat); g.stroke(); } })); continue; }
+          for (const c of e.a) { const dx = q.dx[c], dy = q.dy[c]; VX = vx0 - dx; VY = vy0 - dy; for (const s of q.shapes) { const b = s.bbox; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; ol(s); } } }
         VX = vx0; VY = vy0;
       } else for (const s of L.shapes) { if (!bbHit(s.bbox, vb)) continue; ol(s); }
       ctx.setLineDash([]);

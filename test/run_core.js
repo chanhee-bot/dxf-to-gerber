@@ -218,7 +218,7 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
       check('글꼴 없으면 예전처럼 획(선)', b0.texts.length === 3 && b0.shapes.length === 1 && b0.gtexts.length === 0);
       check('글꼴 있으면 글자가 닫힌 도형', bF.texts.length === 0 && bF.gtexts.length === 3 && bF.shapes.filter(s => s.glyph).length > 20, '글자 도형 ' + bF.shapes.filter(s => s.glyph).length + ' (빈 곳 ' + bF.shapes.filter(s => s.gv).length + ')');
       const hs = bF.shapes.filter(s => s.glyph && !s.gv), H1 = hs.find(s => Math.abs(s.bbox[0] - 10) < 0.6 && s.bbox[1] > 19.9 && s.bbox[3] < 22.1);
-      check('첫 글자 L: 기준점 (10, 20), 높이 2mm', !!H1 && Math.abs(H1.bbox[1] - 20) < 0.01 && Math.abs(H1.bbox[3] - 22) < 0.01, H1 ? H1.bbox.map(v => v.toFixed(3)).join(' ') : '없음');
+      check('첫 글자 L: 기준점 (10, 20), 높이 2mm', !!H1 && Math.abs(H1.bbox[1] - 20) < 0.01 && Math.abs(H1.bbox[3] - 22) < 0.03, /* 글꼴마다 대문자 높이 값과 실제 윤곽이 1% 안쪽으로 다르다(윈도우 Arial Bold: 21.984) */ H1 ? H1.bbox.map(v => v.toFixed(3)).join(' ') : '없음');
       const RF = await convertAll(bF, cF), LF = RF.layers[0], gs = LF.shapes.filter(s => s.glyph);
       check('글자 윤곽은 모두 영역, 안쪽은 빈 곳(LPC)', gs.every(s => s.role === 'region') && gs.filter(s => s.gv).every(s => s.isVoid && s.level === 1) && gs.filter(s => !s.gv).every(s => !s.isVoid && s.level === 0) && /%LPC\*%/.test(LF.text), '영역 ' + gs.length + ' 빈 곳 ' + gs.filter(s => s.isVoid).length);
       check('사각 패드는 그대로 플래시', LF.shapes.some(s => !s.glyph && s.role === 'pad'));
