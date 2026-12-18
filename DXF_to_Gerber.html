@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-1500';
+const BUILD = '1219-1630';
 
 /* ================================================================
  * 1. 기하 기본
@@ -2526,9 +2526,16 @@ function planBlocks(base, cfg) {
   const need = new Uint8Array(nI), cenCell = new Int32Array(nI).fill(-1), chkCell = new Int32Array(nI).fill(-1), chkCells = [], needFree = new Set();
   // 큰 칸(패널 전체에 흩어진 블록, 줄 단위 블록)과 블록 밖 도형은 칸의 둘레 상자가 아니라 도형 하나하나의 둘레만 본다
   // (둘레 상자로 보면 패널 전체를 덮는 블록 하나 때문에 모든 칸이 남는다). 블록 밖 도형도 맞닿은 칸이 있어야 판정·끝 처리가 온전하다.
-  const aroundShape = s => { const b = s.bbox, w = [b[0] - M, b[1] - M, b[2] + M, b[3] + M]; for (const o of near(w, -1)) need[o] = 1; for (const t of free.query(w)) if (own[t.id] >= 0) need[own[t.id]] = 1; };
+  const aroundBox = w => { for (const o of near(w, -1)) need[o] = 1; for (const t of free.query(w)) if (own[t.id] >= 0) need[own[t.id]] = 1; };
+  const aroundShape = s => { const b = s.bbox;
+    if (b[2] - b[0] <= 6 * med || b[3] - b[1] <= 6 * med) { aroundBox([b[0] - M, b[1] - M, b[2] + M, b[3] + M]); return; }
+    // 가로세로 모두 큰 도형(패널을 ㄱ·ㄷ자로 도는 선, 테두리 등): 둘레 상자가 아니라 변을 따라가며 그 가까이의 칸만 남긴다
+    const f = s.flat, n = f.length, seenK = new Set();
+    for (let e = 0; e < n; e++) { const a = f[e], q = f[e + 1 < n ? e + 1 : 0], L = hyp(q[0] - a[0], q[1] - a[1]), m = Math.max(1, Math.ceil(L / cs));
+      for (let i = 0; i <= m; i++) { const x = a[0] + (q[0] - a[0]) * i / m, y = a[1] + (q[1] - a[1]) * i / m, k = Math.floor(x / cs) + ',' + Math.floor(y / cs); if (seenK.has(k)) continue; seenK.add(k); aroundBox([x - cs - M, y - cs - M, x + cs + M, y + cs + M]); } } };
   const around = c => { need[c] = 1; if (bigSet[c]) { for (let k = cnt[c]; k < cnt[c + 1]; k++) aroundShape(S[item[k]]); return; } const w = winOf(c); for (const o of near(w, c)) need[o] = 1; for (const s of free.query(w)) { if (own[s.id] >= 0) need[own[s.id]] = 1; } };
   for (let i = 0; i < N; i++) if (kind[i] === 3 && !isOutT(tgOf(S[i]))) aroundShape(S[i]);
+  let nNeedLoose = 0; for (const c of cells) if (need[c]) nNeedLoose++;
   classes.forEach((q, k) => { cenCell[q.rep] = k; around(q.rep); });
   { const byPos = new Map(); for (const c of cells) if (cls[c] >= 0) { let a = byPos.get(cls[c]); if (!a) byPos.set(cls[c], a = []); if (a.length < 4000) a.push(c); }
     const ord = classes.map((q, k) => k).filter(k => classes[k].n >= 3).sort((a, b) => classes[b].n - classes[a].n).slice(0, 16);
@@ -2539,7 +2546,9 @@ function planBlocks(base, cfg) {
   for (let i = 0; i < N; i++) if (kind[i] === 3) { const id = put(S[i], -1, -1, 1); if (force[i]) forceR[id] = force[i]; }
   for (const c of cells) { if (globCell[c]) { for (let k = cnt[c]; k < cnt[c + 1]; k++) put(S[item[k]], -1, -1, 1); continue; } if (!need[c]) continue; for (let k = cnt[c]; k < cnt[c + 1]; k++) { const id = put(S[item[k]], cenCell[c], chkCell[c], 0); if (force[item[k]]) forceR[id] = force[item[k]]; } }
   const nRed = out.length; let nGlob = 0; for (const g of glob) nGlob += g;
-  if (nRed > nCand * 0.6) return fail('똑같이 반복되는 블록이 적어 줄어들지 않음(도형 ' + nCand + '개 중 ' + nRed + '개를 변환해야 함)');
+  if (nRed > nCand * 0.6) { let nNeed = 0, nBig = 0, nGl = 0; for (const c of cells) { if (need[c]) nNeed++; if (bigSet[c]) nBig++; if (globCell[c]) nGl++; }
+    const top = classes.slice().sort((a, b) => b.n - a.n).slice(0, 4).map(q => q.name + '×' + q.n).join(', ');
+    return fail('똑같이 반복되는 블록이 적어 줄어들지 않음(도형 ' + nCand + '개 중 ' + nRed + '개를 변환해야 함 · 진단: 도형이 든 삽입 ' + cells.length + '개, 종류 ' + classes.length + '개[' + top + '], 남는 삽입 ' + nNeed + '개 중 블록 밖 도형 둘레 ' + nNeedLoose + '개, 큰 블록 ' + nBig + '개, 넓은 면 안 ' + nGl + '개, 블록 밖 도형 ' + nLoose + '개, 칸 크기 ' + med.toFixed(3) + ')'); }
   const names = new Map(); for (const q of classes) names.set(q.name, (names.get(q.name) || 0) + q.n);
   const G = { mode: 'block', unit: med, margin: M, nShapes: nCand, nCells: cells.length, nReduced: nRed, nGlobal: nGlob, nPieces: 0, classes: classes.map(q => ({ n: q.n, xs: q.xs, ys: q.ys, rx: ino[q.rep].x, ry: ino[q.rep].y, name: q.name })),
     blocks: [...names].sort((a, b) => b[1] - a[1]).slice(0, 6), cen: Int32Array.from(cen), chk: Int32Array.from(chk), glob: Uint8Array.from(glob), chkCells, force: forceR, notes: [], gbFull: gbF };
@@ -3311,7 +3320,7 @@ if (typeof document !== 'undefined') (function () {
             const G = planGiant(S.base, cfg, $('oGiantBy').value);
             let plan = '';
             if (G.fail) { S.giantNote = '칸 단위 변환을 쓰지 못해 전부 펼쳐 변환함: ' + G.fail; plan = '칸 단위로 나누지 못함(' + G.fail + ')';
-              if (n >= 1500000) { lastPlan(plan); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
+              if (S.base.shapes.length >= 1000000) { lastPlan(''); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
             else plan = '칸 단위(' + (G.mode === 'block' ? '캐드 블록' : '도형 간격') + ' 기준): 도형 ' + n + '개 중 ' + G.nReduced + '개만 변환, 칸 ' + G.nCells + '개 ' + G.classes.length + '종' + (G.notes.length ? ' · ' + G.notes.join(' · ') : '');
             lastPlan(plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'));
             if (!G.fail) { planned = true; S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }

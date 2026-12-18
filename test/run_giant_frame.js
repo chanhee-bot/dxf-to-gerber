@@ -15,6 +15,8 @@ for (let i = 0; i < 40; i++) { const x = i * 3.5, y = -3 + (i % 2) * (NY * P + 4
 w(0, 'ENDBLK'); w(0, 'ENDSEC'); w(0, 'SECTION'); w(2, 'ENTITIES');
 w(0, 'INSERT'); w(8, '0'); w(2, 'PIXEL'); w(10, 0); w(20, 0); w(70, NX); w(71, NY); w(44, P); w(45, P);
 w(0, 'INSERT'); w(8, '0'); w(2, 'FRAME'); w(10, 0); w(20, 0);
+// 블록 밖: 배열을 ㄷ자로 도는 가는 선(둘레 상자는 패널 전체, 안쪽은 비어 있음)
+{ const X0 = -1.5, X1 = NX * P + 0.5, Y0 = -1.5, Y1 = NY * P + 0.5, t = 0.2, pts = [[X0, Y0], [X1, Y0], [X1, Y0 + t], [X0 + t, Y0 + t], [X0 + t, Y1 - t], [X1, Y1 - t], [X1, Y1], [X0, Y1]]; w(0, 'LWPOLYLINE'); w(8, 'CU'); w(90, pts.length); w(70, 1); for (const q of pts) { w(10, q[0].toFixed(4)); w(20, q[1].toFixed(4)); } }
 w(0, 'ENDSEC'); w(0, 'EOF');
 const cfg = { layers: { CU: 'xc:CU' }, files: {}, mirror: {}, origin: 'll', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: true, padCut: true, overrides: {}, voids: {} };
 (async () => {
