@@ -177,11 +177,12 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-0400';
+const BUILD = '1221-0500';
 
 /* ================================================================
  * 1. 기하 기본
  * ================================================================ */
+const JOIN_EPS = 1e-4;      // 두 선의 중심선이 이만큼 안에 있으면 이어진 것으로 본다(mm)
 const FLAT_TOL = 1e-4;      // 호를 꺾은선으로 펼 때 허용 오차(mm)
 const hyp = Math.hypot;
 
@@ -1382,13 +1383,14 @@ function reconstructTrace(poly, inAllowed, inNeighbor, piece) {
       if (ok) strokes.push({ x1, y1, x2, y2, w });
     }
   }
-  // (5-2) 연결 보증: 같은 조각(또는 선이 못 된 짧은 구간으로 이어진 조각들)에 들어온 선 끝끼리 겹쳐 있지 않으면, 가는 쪽 폭의 이음 선으로 잇는다.
+  // (5-2) 연결 보증: 같은 조각(또는 선이 못 된 짧은 구간으로 이어진 조각들)에 들어온 선끼리 중심선이 닿아 있지 않으면, 가는 쪽 폭의 이음 선으로 잇는다.
+  //       둥근 끝이 겹치기만 한 것은 이어진 것으로 보지 않는다(중심선이 끊겨 보이고, CAM에서 선을 따라갈 수 없다).
   //       길은 모양을 따라가는 것부터(두 끝의 연장선이 만나는 점을 거치는 ㄱ자 → 평행이면 가운데에서 건너는 ㄹ자 → 곧은 선), 밖으로 나가지 않는 첫 길. 채움 영역은 그대로 둔다.
   if (strokes.length > 1) {
     const segD = (a, b) => { const d1 = (b.x2 - b.x1) * (a.y1 - b.y1) - (b.y2 - b.y1) * (a.x1 - b.x1), d2 = (b.x2 - b.x1) * (a.y2 - b.y1) - (b.y2 - b.y1) * (a.x2 - b.x1), d3 = (a.x2 - a.x1) * (b.y1 - a.y1) - (a.y2 - a.y1) * (b.x1 - a.x1), d4 = (a.x2 - a.x1) * (b.y2 - a.y1) - (a.y2 - a.y1) * (b.x2 - a.x1);
       if (d1 * d2 < 0 && d3 * d4 < 0) return 0; return Math.min(dSeg(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2), dSeg(a.x2, a.y2, b.x1, b.y1, b.x2, b.y2), dSeg(b.x1, b.y1, a.x1, a.y1, a.x2, a.y2), dSeg(b.x2, b.y2, a.x1, a.y1, a.x2, a.y2)); };
     const par = [], find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-    const joinFrom = from => { for (let i = from; i < strokes.length; i++) { par[i] = i; const a = strokes[i]; for (let j = 0; j < i; j++) { const b = strokes[j]; if (find(i) !== find(j) && segD(a, b) <= (a.w + b.w) / 2 - 0.2 * Math.min(a.w, b.w)) par[find(i)] = find(j); } } };
+    const joinFrom = from => { for (let i = from; i < strokes.length; i++) { par[i] = i; const a = strokes[i]; for (let j = 0; j < i; j++) { const b = strokes[j]; if (find(i) !== find(j) && segD(a, b) <= JOIN_EPS) par[find(i)] = find(j); } } };
     joinFrom(0);
     const cp = cells.map((c, i) => i), cfind = i => { while (cp[i] !== i) i = cp[i] = cp[cp[i]]; return i; };
     cells.forEach((cell, ci) => { for (const en of cell.ends) en.ci = ci; });

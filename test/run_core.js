@@ -240,7 +240,7 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
       const LN = RN.layers[0], st = LN.shapes.filter(s => s.role === 'trace').flatMap(s => s.strokes || []);
       const rail = st.filter(k => Math.abs(k.x1 - 0.25) < 1e-6 && Math.abs(k.x2 - 0.25) < 1e-6).map(k => [Math.min(k.y1, k.y2), Math.max(k.y1, k.y2)]).sort((a, b) => a[0] - b[0]);
       let gaps = 0; for (let i = 1; i < rail.length; i++) if (rail[i][0] > rail[i - 1][1] + 1e-6) gaps++;
-      const neck = st.filter(k => Math.abs(k.y1 - k.y2) < 1e-6), padX = 0.5 + nl;
+      const neck = st.filter(k => Math.abs(k.y1 - k.y2) < 1e-6 && Math.abs(k.w - nh) < 1e-6), padX = 0.5 + nl; // 레일 중심선까지 잇는 이음 선(레일 폭)은 빼고 센다
       const okNeck = neck.length === 5 && neck.every(k => Math.abs(k.w - nh) < 1e-6 && Math.min(k.x1, k.x2) <= 0.5 - 1e-6 && Math.abs(Math.max(k.x1, k.x2) - (padX + nh / 2)) < 1e-6);
       check('R ' + R + ', 목 ' + nh + '×' + nl + ': 레일 이어짐·목은 선·패드 안으로 w/2', LN.stats.pads === 5 && gaps === 0 && okNeck && LN.stats.areas === 0 && LN.verify.nBad === 0, '레일 선 ' + rail.length + ' 끊긴 곳 ' + gaps + ' 목 선 ' + neck.length + (neck[0] ? ' (x ' + Math.min(neck[0].x1, neck[0].x2).toFixed(3) + '~' + Math.max(neck[0].x1, neck[0].x2).toFixed(3) + ')' : '') + ' 최대 ' + LN.verify.worst.toFixed(4));
     }
@@ -256,7 +256,7 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
     w(0, 'ENDSEC'); w(0, 'EOF');
     const bT = buildBase(parseDxf(o.join('\n')), 'auto'), RT = await convertAll(bT, { layers: { CU: 'cu1' }, files: {}, mirror: {}, origin: 'dxf', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: false, padCut: true, overrides: {}, voids: {} }), LT = RT.layers[0];
     for (const [nm, y, W, n] of [['대칭 테이퍼', 2, 0.4, 0.2], ['한쪽 변이 일직선인 테이퍼', 5, 0.4, 0.2], ['계단', 8, 0.4, 0.2], ['급한 테이퍼', 11, 0.6, 0.15]]) {
-      const s = LT.shapes.find(q => q.role !== 'pad' && q.bbox[1] < y && q.bbox[3] > y && q.bbox[2] - q.bbox[0] > 5), st = (s.strokes || []).map(k => ({ a: Math.min(k.x1, k.x2), b: Math.max(k.x1, k.x2), w: k.w })).sort((p, q) => p.a - q.a);
+      const s = LT.shapes.find(q => q.role !== 'pad' && q.bbox[1] < y && q.bbox[3] > y && q.bbox[2] - q.bbox[0] > 5), st = (s.strokes || []).filter(k => Math.abs(k.x2 - k.x1) > 1e-6).map(k => ({ a: Math.min(k.x1, k.x2), b: Math.max(k.x1, k.x2), w: k.w })).sort((p, q) => p.a - q.a); // 옆으로 건너는 이음 선은 빼고 센다
       const ok = s.role === 'trace' && st.length === 2 && Math.abs(st[0].w - W) < 1e-6 && Math.abs(st[1].w - n) < 1e-6 && st[1].a <= st[0].b + 1e-6 && s.fills.length >= 1 && s.diff.maxDev <= 0.005;
       check(nm + ': 가는 선이 굵은 선 끝점까지', ok, st.map(k => k.w + ' ' + k.a.toFixed(3) + '~' + k.b.toFixed(3)).join(' / ') + ' 채움 ' + (s.fills ? s.fills.length : 0) + ' 차이 ' + (s.diff ? s.diff.maxDev.toFixed(4) : '-'));
     }
@@ -363,6 +363,23 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
     // 다른 레이어의 지정을 바꿔도 따로 출력 층은 그대로 쓴다
     const Z = await convertAll(base, cfgOf({ layers: { L1_TOP: 'cu1', L2_BOT: 'xc:L2_BOT', SM_TOP: 'xm:SM_TOP', SM_BOT: 'none', OUTLINE: 'xo:OUTLINE' } }), null, X);
     check('다른 레이어를 바꿔도 따로 출력 층은 재사용', Z.layers.length === 4 && Z.layers.every(l => l.reused), Z.layers.map(l => l.label + (l.reused ? '(재사용)' : '')).join(' '));
+  }
+  { // 폭이 바뀌는 꺾임·갈래: 둥근 끝이 겹치기만 해서는 안 되고 중심선끼리 닿아야 한다(굵은 세로 → 가는 대각 → 굵은 세로 → 가는 두 갈래)
+    console.log('\n== 폭이 바뀌는 꺾임·갈래의 중심선 이어짐');
+    const segD = (a, b) => { const cr = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [[a.x1, a.y1], [a.x2, a.y2]], B = [[b.x1, b.y1], [b.x2, b.y2]];
+      if (cr(B[0], B[1], A[0]) * cr(B[0], B[1], A[1]) < 0 && cr(A[0], A[1], B[0]) * cr(A[0], A[1], B[1]) < 0) return 0;
+      const pd = (p, s) => { const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p[0] - s[0][0]) * dx + (p[1] - s[0][1]) * dy) / L)) : 0; return Math.hypot(p[0] - s[0][0] - t * dx, p[1] - s[0][1] - t * dy); };
+      return Math.min(pd(A[0], B), pd(A[1], B), pd(B[0], A), pd(B[1], A)); };
+    const groups = st => { const par = st.map((_, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }; for (let i = 0; i < st.length; i++) for (let j = 0; j < i; j++) if (segD(st[i], st[j]) <= 1e-4) par[f(i)] = f(j); return new Set(st.map((_, i) => f(i))).size; };
+    const B = Math.tan(Math.PI / 8) * 0.74, yU = 12.2 + 3.25 * 1.35 / 3.3;
+    const sharp = [[0.7, yU], [0.7, 22], [0.54, 22], [0.54, 17], [0.16, 17], [0.16, 22], [0, 22], [0, 13.4], [3.3, 12.05], [3.3, 0], [3.95, 0], [3.95, 12.2]];
+    const round = [[0.7, yU + 0.05], [0.7, 22], [0.54, 22], [0.54, 17.05, -Math.tan(Math.PI / 8)], [0.49, 17], [0.21, 17, -Math.tan(Math.PI / 8)], [0.16, 17.05], [0.16, 22], [0, 22], [0, 13.45, B], [0.03, 13.39], [3.27, 12.06], [3.3, 12.0], [3.3, 0], [3.95, 0], [3.95, 12.15], [3.92, 12.21], [0.73, yU - 0.01]];
+    for (const [nm, pts] of [['뾰족한 모서리', sharp], ['둥근 모서리', round]]) {
+      const o = [], w = (c, v) => o.push(String(c), String(v)); w(0, 'SECTION'); w(2, 'ENTITIES'); w(0, 'LWPOLYLINE'); w(8, 'CU'); w(90, pts.length); w(70, 1); for (const p of pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); } w(0, 'ENDSEC'); w(0, 'EOF');
+      const RJ = await convertAll(buildBase(parseDxf(o.join('\n')), 'auto'), { layers: { CU: 'cu1' }, files: {}, mirror: {}, origin: 'dxf', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: false, padCut: true, overrides: {}, voids: {} });
+      const s = RJ.layers[0].shapes[0], st = s.strokes || [], ws = [...new Set(st.map(k => k.w.toFixed(3)))].sort().join(',');
+      check(nm + ': 선으로 복원, 중심선이 모두 한 덩어리로 이어짐', s.role === 'trace' && st.length >= 5 && groups(st) === 1 && RJ.layers[0].verify.nBad === 0, '선 ' + st.length + '개 폭 ' + ws + ' 덩어리 ' + groups(st) + ' 차이 ' + (s.diff ? s.diff.maxDev.toFixed(4) : '-'));
+    }
   }
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과');
   process.exit(fails ? 1 : 0);
