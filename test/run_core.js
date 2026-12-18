@@ -322,6 +322,31 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
     }
   }
   {
+    console.log('\n== 선 끝끼리 이어지지 않던 곳(옆걸음, 잘린 꺾임 토막)');
+    // 조각에 들어온 선 끝이 서로 겹치지 않으면 이음 선으로 잇는다. 큰 외곽선을 잘라 낸 토막은 짧아도 배선으로 복원한다(칸 단위 변환에서 꺾임 옆이 잘린 경우)
+    const fil = (P, A, B, R) => { const u = [A[0] - P[0], A[1] - P[1]], v = [B[0] - P[0], B[1] - P[1]], lu = Math.hypot(...u), lv = Math.hypot(...v); u[0] /= lu; u[1] /= lu; v[0] /= lv; v[1] /= lv; const th = Math.acos(u[0] * v[0] + u[1] * v[1]), t = R / Math.tan(th / 2), cr = u[0] * v[1] - u[1] * v[0]; return [[P[0] + u[0] * t, P[1] + u[1] * t, Math.tan((Math.PI - th) / 4) * (cr > 0 ? -1 : 1)], [P[0] + v[0] * t, P[1] + v[1] * t]]; };
+    const dxfOf = pts => { const o = [], q = (c, v) => o.push(String(c), String(v)); q(0, 'SECTION'); q(2, 'ENTITIES'); q(0, 'LWPOLYLINE'); q(8, 'CU'); q(90, pts.length); q(70, 1); for (const p of pts) { q(10, (100 + p[0]).toFixed(6)); q(20, (200 + p[1]).toFixed(6)); if (p[2]) q(42, p[2].toFixed(8)); } q(0, 'ENDSEC'); q(0, 'EOF'); return o.join('\n'); };
+    const cfgK = { layers: { CU: 'cu1' }, files: {}, mirror: {}, origin: 'dxf', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: true, padCut: true, overrides: {}, voids: {} };
+    const groupsOf = st => { const g = st.map((_, i) => i), find = i => g[i] === i ? i : (g[i] = find(g[i])); const dss = (A, B) => { let m = 1e9; for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) m = Math.min(m, Math.hypot(A.x1 + (A.x2 - A.x1) * i / 40 - B.x1 - (B.x2 - B.x1) * j / 40, A.y1 + (A.y2 - A.y1) * i / 40 - B.y1 - (B.y2 - B.y1) * j / 40)); return m; }; for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) if (dss(st[i], st[j]) <= (st[i].w + st[j].w) / 2 - 1e-6) g[find(i)] = find(j); return new Set(st.map((_, i) => find(i))).size; };
+    // 1) 굵은 세로(W) → 짧은 옆걸음(높이 H, 길이 Lj) → 가는 세로(w)
+    for (const [W, w, H, Lj, R] of [[0.2, 0.1, 0.2, 0.5, 0.05], [0.2, 0.1, 0.2, 0.5, 0], [0.25, 0.12, 0.18, 0.45, 0.04], [0.2, 0.1, 0.12, 0.6, 0.03]]) {
+      const c = (P, A, B) => R ? fil(P, A, B, R) : [P];
+      const P = [[Lj - W, 1.2], ...c([Lj - W, H], [Lj - W, 1.2], [0, H]), ...c([0, H], [Lj - W, H], [0, -1.2]), [0, -1.2], [w, -1.2], ...c([w, 0], [w, -1.2], [Lj, 0]), ...c([Lj, 0], [w, 0], [Lj, 1.2]), [Lj, 1.2]];
+      const L = (await convertAll(buildBase(parseDxf(dxfOf(P)), 'auto'), cfgK)).layers[0], s = L.shapes[0], st = s.strokes || [];
+      check('굵은 선 ' + W + ' → 옆걸음(높이 ' + H + ', R ' + R + ') → 가는 선 ' + w + ': 선이 한 덩어리', s.role === 'trace' && groupsOf(st) === 1 && L.verify.nBad === 0, '선 ' + st.length + ' 최대 ' + L.verify.worst.toFixed(4));
+    }
+    // 2) 사선(W1, 아래로 ang°) → 세로(W2) 꺾임을 꺾임 가까이에서 두 번 잘라 세 토막으로(가운데 토막은 길이÷폭 1.5 미만)
+    for (const [W1, W2, ang, R, c1, c2] of [[0.2, 0.3, 25, 0.02, 0.25, 0.15], [0.2, 0.3, 25, 0, 0.1, 0.1], [0.3, 0.3, 40, 0.03, 0.2, 0.1], [0.15, 0.3, 20, 0.02, 0.15, 0.12], [0.2, 0.3, 25, 0.02, 0.05, 0.05]]) {
+      const a = -ang * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], nv = [-d[1], d[0]], top = [W2, 0], o1 = [top[0] - d[0] * 2, top[1] - d[1] * 2], inA = [o1[0] - nv[0] * W1, o1[1] - nv[1] * W1], inX = [0, inA[1] + d[1] * (0 - inA[0]) / d[0]];
+      const P = [o1, inA, ...(R ? fil(inX, inA, [0, -2], R) : [inX]), [0, -2], [W2, -2], ...(R ? fil(top, [W2, -2], o1, R) : [top])];
+      const bK = buildBase(parseDxf(dxfOf(P)), 'auto'), out = [];
+      for (const q of (cutAt(bK.shapes[0], 0, 100 - c1) || [bK.shapes[0]])) out.push(...(cutAt(q, 1, 200 + inX[1] - c2) || [q]));
+      out.forEach((q, i) => { q.id = i; q.layer = 'CU'; }); bK.shapes = out;
+      const L = (await convertAll(bK, cfgK)).layers[0], st = []; for (const s of L.shapes) for (const k of (s.strokes || [])) st.push(k);
+      check('사선 ' + W1 + ' → 세로 ' + W2 + ' 꺾임(' + ang + '°, R ' + R + ')을 세 토막으로: 모두 배선, 선이 한 덩어리', out.length === 3 && L.shapes.every(s => s.role === 'trace') && groupsOf(st) === 1 && L.verify.nBad === 0, L.shapes.map(s => s.role + ':' + (s.strokes || []).length).join(' | ') + ' 최대 ' + L.verify.worst.toFixed(4));
+    }
+  }
+  {
     console.log('\n== 레이어를 따로 출력(동박 규칙 / 면 / 선)');
     // 같은 레이어를 고정 대상 대신 "따로 출력"으로 지정해도 같은 규칙이면 Gerber 글이 같아야 한다
     const X = await convertAll(base, cfgOf({ layers: { L1_TOP: 'cu1', L2_BOT: 'xc:L2_BOT', SM_TOP: 'xm:SM_TOP', SM_BOT: 'mask2', OUTLINE: 'xo:OUTLINE', '치수': 'none', '0': 'none' } }));

@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-0900';
+const BUILD = '1219-1100';
 
 /* ================================================================
  * 1. 기하 기본
@@ -1195,7 +1195,7 @@ function convexClipArea(P, Q) {
   return out.length > 2 ? Math.abs(polyArea(out)) : 0;
 }
 // poly: 반시계 방향 꼭짓점 [[x,y]..]. inAllowed(x,y): 이 객체나 맞닿은 이웃 안인가. inNeighbor(x,y): 이웃 안인가.
-function reconstructTrace(poly, inAllowed, inNeighbor) {
+function reconstructTrace(poly, inAllowed, inNeighbor, piece) {
   const n = poly.length;
   if (n < 4) return { ok: false, why: '꼭짓점이 4개 미만' };
   if (n > 400) return { ok: false, why: '꼭짓점이 너무 많음(' + n + '개)' };
@@ -1252,7 +1252,7 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
   const S = [];
   for (const c of cands) { let ok = true; for (const s of S) if (convexClipArea(c.rect, s.rect) > 1e-4 * Math.min(c.area, s.area)) { ok = false; break; } if (ok) S.push(c); }
   { let b = S[0]; for (const s of S) if (s.len / s.w > b.len / b.w) b = s; if (b !== S[0]) { S.splice(S.indexOf(b), 1); S.unshift(b); } } // S[0] = 가장 길쭉한 구간
-  if (n > 4 && S[0].len / S[0].w < 1.5) return { ok: false, why: '배선 모양이 아님(가장 긴 구간도 길이÷폭 1.5 미만)' };
+  if (!piece && n > 4 && S[0].len / S[0].w < 1.5) return { ok: false, why: '배선 모양이 아님(가장 긴 구간도 길이÷폭 1.5 미만)' };
   // (3) 구간 양 끝의 현(chord)으로 외곽선을 나눠, 구간 사이에 남는 조각(꺾임·분기·테이퍼·끝단)을 구한다
   const IV = [];
   S.forEach((s, si) => { s.ivI = { edge: s.i, a: s.t0, b: s.t1, sec: si, startEnd: 'A' }; s.ivK = { edge: s.k, a: s.k0, b: s.k1, sec: si, startEnd: 'B' }; IV.push(s.ivI, s.ivK); });
@@ -1342,6 +1342,7 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
       res[nm] = ch;
     }
     if (res.A === null || res.B === null || s.len + res.A + res.B < 1e-4) { fills.push(s.rect); s.noStroke = true; continue; }
+    s.si = strokes.length;
     strokes.push({ x1: s.a[0] - s.ux * res.A, y1: s.a[1] - s.uy * res.A, x2: s.b[0] + s.ux * res.B, y2: s.b[1] + s.uy * res.B, w: s.w });
     for (const nm of ['A', 'B']) {
       if (res[nm] !== -r) continue;
@@ -1368,6 +1369,38 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
       if (hyp(x2 - x1, y2 - y1) < 1e-6) continue;
       let ok = true; for (let k = 0; k <= 8 && ok; k++) ok = fit(x1 + (x2 - x1) * k / 8, y1 + (y2 - y1) * k / 8, w / 2);
       if (ok) strokes.push({ x1, y1, x2, y2, w });
+    }
+  }
+  // (5-2) 연결 보증: 같은 조각(또는 선이 못 된 짧은 구간으로 이어진 조각들)에 들어온 선 끝끼리 겹쳐 있지 않으면, 가는 쪽 폭의 이음 선으로 잇는다.
+  //       길은 모양을 따라가는 것부터(두 끝의 연장선이 만나는 점을 거치는 ㄱ자 → 평행이면 가운데에서 건너는 ㄹ자 → 곧은 선), 밖으로 나가지 않는 첫 길. 채움 영역은 그대로 둔다.
+  if (strokes.length > 1) {
+    const segD = (a, b) => { const d1 = (b.x2 - b.x1) * (a.y1 - b.y1) - (b.y2 - b.y1) * (a.x1 - b.x1), d2 = (b.x2 - b.x1) * (a.y2 - b.y1) - (b.y2 - b.y1) * (a.x2 - b.x1), d3 = (a.x2 - a.x1) * (b.y1 - a.y1) - (a.y2 - a.y1) * (b.x1 - a.x1), d4 = (a.x2 - a.x1) * (b.y2 - a.y1) - (a.y2 - a.y1) * (b.x2 - a.x1);
+      if (d1 * d2 < 0 && d3 * d4 < 0) return 0; return Math.min(dSeg(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2), dSeg(a.x2, a.y2, b.x1, b.y1, b.x2, b.y2), dSeg(b.x1, b.y1, a.x1, a.y1, a.x2, a.y2), dSeg(b.x2, b.y2, a.x1, a.y1, a.x2, a.y2)); };
+    const par = [], find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+    const joinFrom = from => { for (let i = from; i < strokes.length; i++) { par[i] = i; const a = strokes[i]; for (let j = 0; j < i; j++) { const b = strokes[j]; if (find(i) !== find(j) && segD(a, b) <= (a.w + b.w) / 2 - 0.2 * Math.min(a.w, b.w)) par[find(i)] = find(j); } } };
+    joinFrom(0);
+    const cp = cells.map((c, i) => i), cfind = i => { while (cp[i] !== i) i = cp[i] = cp[cp[i]]; return i; };
+    cells.forEach((cell, ci) => { for (const en of cell.ends) en.ci = ci; });
+    for (const sec of S) if (sec.noStroke && sec.endA && sec.endB) cp[cfind(sec.endA.ci)] = cfind(sec.endB.ci);
+    const blobs = new Map();
+    cells.forEach((cell, ci) => { for (const en of cell.ends) { const sec = S[en.sec]; if (sec.noStroke || sec.si == null) continue; const k = strokes[sec.si], g = cfind(ci); let a = blobs.get(g); if (!a) blobs.set(g, a = []); a.push({ en, si: sec.si, w: sec.w, x: en.end === 'A' ? k.x1 : k.x2, y: en.end === 'A' ? k.y1 : k.y2, ox: en.pt.ox, oy: en.pt.oy }); } });
+    const legOk = (x1, y1, x2, y2, r) => { const n = Math.min(64, Math.max(8, Math.ceil(hyp(x2 - x1, y2 - y1) / (r / 2)))); for (let i = 0; i <= n; i++) if (!fit(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, r)) return false; return true; };
+    for (const E of blobs.values()) {
+      if (E.length < 2 || E.length > 12) continue;
+      const pairs = []; for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) pairs.push([hyp(E[i].x - E[j].x, E[i].y - E[j].y), E[i], E[j]]);
+      pairs.sort((p, q) => p[0] - q[0]);
+      for (const [d, a, b] of pairs) {
+        if (find(a.si) === find(b.si) || d < 1e-6) continue;
+        const cand = [], den = a.ox * b.oy - a.oy * b.ox, dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.abs(den) > 1e-6) { const ta = (dx * b.oy - dy * b.ox) / den, tb = (dx * a.oy - dy * a.ox) / den; if (ta > -1e-7 && tb > -1e-7) cand.push([[a.x, a.y], [a.x + a.ox * ta, a.y + a.oy * ta], [b.x, b.y]]); }
+        else { const al = dx * a.ox + dy * a.oy; if (al > 1e-7 && a.ox * b.ox + a.oy * b.oy < 0) cand.push([[a.x, a.y], [a.x + a.ox * al / 2, a.y + a.oy * al / 2], [b.x - a.ox * al / 2, b.y - a.oy * al / 2], [b.x, b.y]]); }
+        cand.push([[a.x, a.y], [b.x, b.y]]);
+        let done = false;
+        for (const w of [Math.min(a.w, b.w), Math.min(a.w, b.w) / 2]) { if (done) break;
+          for (const path of cand) { let ok = true; for (let i = 0; i + 1 < path.length && ok; i++) ok = legOk(path[i][0], path[i][1], path[i + 1][0], path[i + 1][1], w / 2); if (!ok) continue;
+            const from = strokes.length; for (let i = 0; i + 1 < path.length; i++) if (hyp(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) > 1e-6) strokes.push({ x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1], w });
+            joinFrom(from); done = true; break; } }
+      }
     }
   }
   if (!strokes.length) return { ok: false, why: '선으로 바꿀 수 있는 구간이 없음' };
@@ -1870,10 +1903,11 @@ function workShape(s, ox, oy, mir) {
 function packPts(pts) { const d = new Float64Array(pts.length * 3); for (let i = 0; i < pts.length; i++) { d[3 * i] = pts[i].x; d[3 * i + 1] = pts[i].y; d[3 * i + 2] = pts[i].b || 0; } return d; }
 function shapeFrom(d, extra) { const pts = []; for (let i = 0; i < d.length; i += 3) pts.push({ x: d[i], y: d[i + 1], b: d[i + 2] }); return finishShape(Object.assign(new Shape(), { pts }, extra || {})); }
 // 배선 하나 복원: s = 대상, nb = 맞닿은 이웃
-function traceCore(s, nb, fillPoly) {
+function traceCore(s, nb, fillPoly, piece) { // piece: 큰 외곽선을 잘라 낸 토막(배선의 일부임이 분명하므로 짧아도 '면 모양'으로 보지 않는다)
+  if (piece === undefined) piece = !!(s.cuts && s.cuts.length);
   const inNb = (x, y) => { for (const o of nb) if (inTol(o, x, y, 1e-6)) return true; return false; };
   const T = s.hasArc ? flattenTagged(s.pts, TRACE_FLAT) : null, poly0 = T ? T.poly : s.pts.map(p => [p.x, p.y]);
-  const r = reconstructTrace(poly0, (x, y) => inTol(s, x, y, 1e-6) || inNb(x, y), inNb);
+  const r = reconstructTrace(poly0, (x, y) => inTol(s, x, y, 1e-6) || inNb(x, y), inNb, piece);
   if (!r.ok) return { ok: false, why: r.why };
   const idx = T ? new Map(poly0.map((q, i) => [ptKey(q), i])) : null;
   return { ok: true, strokes: r.strokes, fills: r.fills.map(f => packFill(f, fillPoly ? null : T, idx)), warns: r.warns };
@@ -1891,7 +1925,7 @@ function mkAtomL() { const C = new Map(); return o => { let a = C.get(o); if (!a
 const cleanAtom = a => a.t === 'd' ? { t: 'd', cx: a.cx, cy: a.cy, r: a.r, pol: a.pol, bb: a.bb } : a.t === 'c' ? { t: 'c', x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, r: a.r, pol: a.pol, q: a.q, bb: a.bb } : { t: 'p', pts: a.pts, pol: a.pol, bb: a.bb };
 function workerHandle(m) {
   FLAT_C.clear(); COARSE_C.clear(); FLAT_N = COARSE_N = 0; PRIM_C.clear(); // 워커마다 기억이 쌓이지 않게(메모리)
-  if (m.cmd === 'trace') return m.tasks.map(t => { const r = traceCore(shapeFrom(t.P), t.nb.map(d => shapeFrom(d)), m.fillPoly); r.id = t.id; return r; });
+  if (m.cmd === 'trace') return m.tasks.map(t => { const r = traceCore(shapeFrom(t.P), t.nb.map(d => shapeFrom(d)), m.fillPoly, !!t.pc); r.id = t.id; return r; });
   if (m.cmd === 'cmp') {
     const grid = new Grid(m.cs), pg = new Grid(m.cs), tcap = new Grid(m.cs), byId = new Map(), atomL = mkAtomL();
     for (const q of m.shapes) { const sh = shapeFrom(q.P, { id: q.id, level: q.level }); byId.set(q.id, sh); grid.add(sh.bbox, sh); }
@@ -2055,7 +2089,7 @@ async function convertLayer(L, cfg, tick, pool) {
     try {
       const CH = 150, nCh = Math.ceil(traces.length / CH), byId = new Map(traces.map(s => [s.id, s]));
       await tick(L.label + ': 배선 복원 (코어 ' + pool.n + '개)');
-      const res = await pool.run(nCh, k => ({ cmd: 'trace', fillPoly: !!cfg.fillPoly, tasks: traces.slice(k * CH, (k + 1) * CH).map(s => ({ id: s.id, P: packPts(s.pts), nb: nbOf(s).map(o => packPts(o.pts)) })) }), (d, n) => { tick(L.label + ': 배선 복원 ' + Math.min(traces.length, d * CH) + '/' + traces.length + ' (코어 ' + pool.n + '개)'); });
+      const res = await pool.run(nCh, k => ({ cmd: 'trace', fillPoly: !!cfg.fillPoly, tasks: traces.slice(k * CH, (k + 1) * CH).map(s => ({ id: s.id, P: packPts(s.pts), pc: !!(s.cuts && s.cuts.length), nb: nbOf(s).map(o => packPts(o.pts)) })) }), (d, n) => { tick(L.label + ': 배선 복원 ' + Math.min(traces.length, d * CH) + '/' + traces.length + ' (코어 ' + pool.n + '개)'); });
       for (const part of res) for (const r of part) applyTrace(byId.get(r.id), r);
       par = true; times.cores = pool.n;
     } catch (e) { if (typeof console !== 'undefined') console.warn('여러 코어 배선 복원 실패, 한 코어로 다시 합니다:', e); for (const s of traces) { s.strokes = s.fills = s.narrow = null; if (s.fallback) { s.role = 'trace'; s.fallback = false; s.why = ''; } } for (let i = W.length - 1; i >= 0; i--) if (W[i].type === 'fallback' && /^영역으로 대체/.test(W[i].msg)) W.splice(i, 1); }
