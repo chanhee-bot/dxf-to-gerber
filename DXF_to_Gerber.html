@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-0100';
+const BUILD = '1219-0730';
 
 /* ================================================================
  * 1. 기하 기본
@@ -2511,8 +2511,13 @@ function planBlocks(base, cfg) {
 // 칸 나누는 기준을 골라 계획을 세운다. pref: 'auto'(캐드 블록 먼저, 안 되면 도형 간격) | 'block' | 'pitch'
 function planGiant(base, cfg, pref) {
   let why = '';
-  if (pref !== 'pitch') { const B = planBlocks(base, cfg); if (!B.fail) return B; why = B.fail; if (pref === 'block') return { fail: '캐드 블록 기준: ' + why }; }
+  let B = null;
+  if (pref !== 'pitch') { B = planBlocks(base, cfg); if (pref === 'block') return B.fail ? { fail: '캐드 블록 기준: ' + B.fail } : B;
+    if (B.fail) { why = B.fail; B = null; } else if (B.nReduced <= Math.max(30000, B.nShapes * 0.01)) return B; }
   const P = planCells(base, cfg);
+  if (B) { // 자동: 블록 기준으로 덜 줄면 도형 간격 기준과 견주어 변환할 도형이 적은 쪽을 쓴다(메모리)
+    if (P.fail || P.nReduced >= B.nReduced) return B;
+    P.notes.push('캐드 블록 기준은 변환할 도형이 ' + B.nReduced + '개라 더 적게 드는 도형 간격 기준(' + P.nReduced + '개)으로 나눔'); return P; }
   if (P.fail) return { fail: (why ? '캐드 블록 기준: ' + why + ' / 도형 간격 기준: ' : '') + P.fail };
   if (why) P.notes.push('캐드 블록 기준으로는 나누지 못해 도형 간격 기준으로 나눔(' + why + ')');
   return P;
@@ -3265,8 +3270,12 @@ if (typeof document !== 'undefined') (function () {
           if (want && n >= S.giantMin) {
             $('busyMsg').textContent = '반복되는 칸을 찾는 중… (도형 ' + n + '개)'; await new Promise(r => setTimeout(r, 30));
             const G = planGiant(S.base, cfg, $('oGiantBy').value);
-            if (G.fail) S.giantNote = '칸 단위 변환을 쓰지 못해 전부 펼쳐 변환함: ' + G.fail;
-            else { S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
+            let plan = '';
+            if (G.fail) { S.giantNote = '칸 단위 변환을 쓰지 못해 전부 펼쳐 변환함: ' + G.fail; plan = '칸 단위로 나누지 못함(' + G.fail + ')';
+              if (n >= 1500000) { lastPlan(plan); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
+            else plan = '칸 단위(' + (G.mode === 'block' ? '캐드 블록' : '도형 간격') + ' 기준): 도형 ' + n + '개 중 ' + G.nReduced + '개만 변환, 칸 ' + G.nCells + '개 ' + G.classes.length + '종' + (G.notes.length ? ' · ' + G.notes.join(' · ') : '');
+            lastPlan(plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'));
+            if (!G.fail) { S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
           }
         }
       }
@@ -3275,12 +3284,13 @@ if (typeof document !== 'undefined') (function () {
       S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; await new Promise(r => setTimeout(r, 0)); }, S.result, pool);
       S.result.ms = performance.now() - t0;
       if (!applied) { S.dirty = false; S.dirtyFit = false; S.cfgApplied = cfg; }
+      lastPlan('');
       const re = S.result.layers.filter(l => !l.reused).map(l => l.label + (l.partial ? '(바꾼 객체 ' + l.partial.changed + '개와 주변 ' + l.partial.compared + '개만)' : '')), keep = S.result.layers.filter(l => l.reused).map(l => l.label);
       const tm = { prep: 0, contact: 0, trace: 0, write: 0, compare: 0 }; let cores = 1; for (const l of S.result.layers) if (!l.reused && l.times) { for (const k in tm) tm[k] += l.times[k] || 0; cores = Math.max(cores, l.times.cores || 1); }
       const sec = v => (v / 1000).toFixed(1) + '초';
       S.result.stage = '<br><small>단계별: 패드 떼기·토막 ' + sec(tm.prep) + ' · 맞닿음·겹침 ' + sec(tm.contact) + ' · 배선 복원 ' + sec(tm.trace) + ' · Gerber 쓰기·읽기 ' + sec(tm.write) + ' · 형상 비교 ' + sec(tm.compare) + ' · 코어 ' + cores + '개 사용</small>';
       info = '변환 완료(' + (S.result.ms / 1000).toFixed(1) + '초)' + (re.length ? ' · 변환한 층: ' + re.join(', ') : '') + (keep.length ? ' · 그대로 쓴 층: ' + keep.join(', ') : '') + (S.result.layers.length ? '' : ' · 출력할 레이어가 없습니다') + (re.length ? S.result.stage : '') + (S.giantNote ? '<br><span class="bad">' + esc(S.giantNote) + '</span>' : '');
-    } catch (e) { console.error(e); S.result = null; setMsg('변환 중 오류: ' + esc(e.message), true); }
+    } catch (e) { console.error(e); S.result = null; lastPlan(''); setMsg('변환 중 오류: ' + esc(e.message), true); }
     S.busy = false; $('busy').style.display = 'none';
     $('hint').style.display = S.result && S.result.layers.length ? 'none' : '';
     updateApply(info);
@@ -3581,6 +3591,10 @@ if (typeof document !== 'undefined') (function () {
   document.addEventListener('drop', ev => { const f = ev.dataTransfer && ev.dataTransfer.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => loadBuffer(rd.result, f.name); rd.readAsArrayBuffer(f); });
   $('btnExample').onclick = () => loadText(makeExampleDxf(), 'example.dxf');
   /* ---------- 글자 글꼴(트루타입) ---------- */
+  // 메모리 부족으로 탭이 죽어도 직전 변환이 어떤 계획이었는지 남긴다(다음에 열 때 보여 줌)
+  const PLAN_KEY = 'dxf2gerber_lastplan';
+  function lastPlan(t) { try { if (t) localStorage.setItem(PLAN_KEY, '빌드 ' + BUILD + ' · ' + (S.fileName || '') + ' · ' + t); else localStorage.removeItem(PLAN_KEY); } catch (e) { } }
+  try { const t = localStorage.getItem(PLAN_KEY); if (t) { localStorage.removeItem(PLAN_KEY); setMsg('직전 변환이 끝나지 못하고 멈췄습니다(메모리 부족 등). 그때의 계획: ' + esc(t), true); } } catch (e) { }
   const FONT_KEY = 'dxf2gerber_font';
   function fontStatus(err) {
     const m = $('fontMsg'), f = S.font;
