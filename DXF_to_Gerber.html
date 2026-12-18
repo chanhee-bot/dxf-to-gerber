@@ -174,7 +174,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1218-1700';
+const BUILD = '1218-2100';
 
 /* ================================================================
  * 1. 기하 기본
@@ -795,6 +795,16 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
       front = next;
     }
     for (let i = 0; i < n; i++) res[i] = idx[i] >= 0 ? idx[i] : inodes[i].par < 0 ? -1 : res[inodes[i].par];
+    { // 블록 구성 진단: 블록 이름마다 삽입 수·중첩 단계·삽입 하나에 직접 든 도형 수와 안쪽 삽입 수, 도형이 블록 안/밖 어디에 있는지
+      const dep = new Int32Array(n), nSh = new Int32Array(n), nKid = new Int32Array(n), B = new Map(), lay = new Map(); let outside = 0;
+      for (let i = 0; i < n; i++) { const d = inodes[i]; dep[i] = d.par < 0 ? 1 : dep[d.par] + 1; if (d.par >= 0) nKid[d.par]++; }
+      for (const s of base.shapes) { let q = lay.get(s.layer); if (!q) lay.set(s.layer, q = { in: 0, out: 0, by: new Map() }); if (s.inst >= 0) { nSh[s.inst]++; q.in++; const nm = inodes[s.inst].name; q.by.set(nm, (q.by.get(nm) || 0) + 1); } else { q.out++; outside++; } }
+      for (let i = 0; i < n; i++) { const d = inodes[i]; let q = B.get(d.name); if (!q) B.set(d.name, q = { name: d.name, n: 0, tr: 0, dMin: 99, dMax: 0, sh: 0, kids: 0, kid: new Map() }); q.n++; if (d.tr) q.tr++; if (dep[i] < q.dMin) q.dMin = dep[i]; if (dep[i] > q.dMax) q.dMax = dep[i]; q.sh += nSh[i]; q.kids += nKid[i]; }
+      for (let i = 0; i < n; i++) { const d = inodes[i]; if (d.par >= 0) { const q = B.get(inodes[d.par].name); q.kid.set(d.name, (q.kid.get(d.name) || 0) + 1); } }
+      base.blockDiag = { n, kinds: B.size, outside, inside: base.shapes.length - outside,
+        blocks: [...B.values()].sort((a, b) => b.sh - a.sh || b.n - a.n).slice(0, 12).map(q => ({ name: q.name, n: q.n, tr: q.tr, dMin: q.dMin, dMax: q.dMax, sh: q.sh / q.n, kids: q.kids / q.n, kid: [...q.kid].sort((a, b) => b[1] - a[1]).slice(0, 2).map(a => a[0] + '×' + Math.round(a[1] / q.n)) })),
+        layers: [...lay].map(([name, q]) => ({ name, in: q.in, out: q.out, by: [...q.by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(a => a[0] + ' ' + a[1]) })) };
+    }
     for (const s of base.shapes) s.inst = s.inst >= 0 ? res[s.inst] : -1;
     for (const o of opens) o.inst = o.inst >= 0 ? res[o.inst] : -1;
     base.instStat = { n, top, nonTr, kinds: all.size, used: base.insts.length, deep, names: [...all].sort((a, b) => b[1] - a[1]).slice(0, 5) };
@@ -3057,6 +3067,10 @@ if (typeof document !== 'undefined') (function () {
     let msg = '읽기 완료: 닫힌 도형 ' + b.shapes.length + '개, 열린 선 ' + (b.paths || []).length + '개, 글자 ' + (b.texts || []).length + '개, 무시한 객체 ' + b.ignored.length + '개.';
     if (b.joined && b.joined.loops) msg += ' 끝이 맞닿은 열린 선 ' + b.joined.parts + '개를 이어 닫힌 외곽선 ' + b.joined.loops + '개로 만들었습니다.';
     if (b.ver && b.ver !== 'AC1015') msg += '<br>참고: 이 파일은 ' + esc(b.ver) + ' 형식입니다(AutoCAD 2000 = AC1015). 읽기는 시도했습니다.';
+    if (b.blockDiag && b.blockDiag.n) { const d = b.blockDiag;
+      msg += '<details style="margin-top:4px"><summary style="font-weight:400">블록 구성: 삽입 ' + d.n.toLocaleString() + '개(블록 ' + d.kinds + '종) · 닫힌 도형 중 블록 안 ' + d.inside.toLocaleString() + '개 / 밖 ' + d.outside.toLocaleString() + '개</summary><div style="font-size:12px;line-height:1.5">'
+        + '<b>블록별</b> (삽입 수 · 중첩 단계 · 삽입 하나에 직접 든 도형 / 안쪽 삽입)<br>' + d.blocks.map(q => esc(q.name) + ' × ' + q.n.toLocaleString() + (q.tr < q.n ? ' (회전·반전·배율 ' + (q.n - q.tr) + ')' : '') + ' · ' + (q.dMin === q.dMax ? q.dMin : q.dMin + '~' + q.dMax) + '단계 · 도형 ' + (Math.round(q.sh * 10) / 10) + ' / 삽입 ' + (Math.round(q.kids * 10) / 10) + (q.kid.length ? ' [' + esc(q.kid.join(', ')) + ']' : '')).join('<br>')
+        + '<br><b>레이어별</b> (블록 안 / 밖 · 도형이 많이 든 블록)<br>' + d.layers.filter(q => q.in + q.out > 0).map(q => esc(q.name) + ': ' + q.in.toLocaleString() + ' / ' + q.out.toLocaleString() + (q.by.length ? ' · ' + esc(q.by.join(', ')) : '')).join('<br>') + '</div></details>'; }
     setMsg(msg, false);
     if (!b.shapes.length) setMsg('닫힌 도형(폴리선·원 등)을 찾지 못했습니다. 무시한 객체 목록을 확인해 주세요.', true);
     renderLayerTable(); renderOutTable(); renderIgnored();
