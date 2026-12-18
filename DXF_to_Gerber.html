@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-1230';
+const BUILD = '1219-1500';
 
 /* ================================================================
  * 1. 기하 기본
@@ -2524,7 +2524,11 @@ function planBlocks(base, cfg) {
   for (const c of cells) { const k = cls[c]; if (k < 0) continue; const q = classes[k]; q.xs[q.n] = ino[c].x; q.ys[q.n] = ino[c].y; q.n++; }
   // 4. 남길 칸: 종류마다 대표와 그 둘레에 걸친 칸, 대조용 표본과 그 둘레
   const need = new Uint8Array(nI), cenCell = new Int32Array(nI).fill(-1), chkCell = new Int32Array(nI).fill(-1), chkCells = [], needFree = new Set();
-  const around = c => { need[c] = 1; const w = winOf(c); for (const o of near(w, c)) need[o] = 1; for (const s of free.query(w)) { if (own[s.id] >= 0) need[own[s.id]] = 1; } };
+  // 큰 칸(패널 전체에 흩어진 블록, 줄 단위 블록)과 블록 밖 도형은 칸의 둘레 상자가 아니라 도형 하나하나의 둘레만 본다
+  // (둘레 상자로 보면 패널 전체를 덮는 블록 하나 때문에 모든 칸이 남는다). 블록 밖 도형도 맞닿은 칸이 있어야 판정·끝 처리가 온전하다.
+  const aroundShape = s => { const b = s.bbox, w = [b[0] - M, b[1] - M, b[2] + M, b[3] + M]; for (const o of near(w, -1)) need[o] = 1; for (const t of free.query(w)) if (own[t.id] >= 0) need[own[t.id]] = 1; };
+  const around = c => { need[c] = 1; if (bigSet[c]) { for (let k = cnt[c]; k < cnt[c + 1]; k++) aroundShape(S[item[k]]); return; } const w = winOf(c); for (const o of near(w, c)) need[o] = 1; for (const s of free.query(w)) { if (own[s.id] >= 0) need[own[s.id]] = 1; } };
+  for (let i = 0; i < N; i++) if (kind[i] === 3 && !isOutT(tgOf(S[i]))) aroundShape(S[i]);
   classes.forEach((q, k) => { cenCell[q.rep] = k; around(q.rep); });
   { const byPos = new Map(); for (const c of cells) if (cls[c] >= 0) { let a = byPos.get(cls[c]); if (!a) byPos.set(cls[c], a = []); if (a.length < 4000) a.push(c); }
     const ord = classes.map((q, k) => k).filter(k => classes[k].n >= 3).sort((a, b) => classes[b].n - classes[a].n).slice(0, 16);
