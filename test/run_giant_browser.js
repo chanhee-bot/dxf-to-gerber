@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(out, 'giant.dxf'), o.join('\n'));
   await page.evaluate(() => { window.__plans = []; const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'dxf2gerber_lastplan') window.__plans.push(v); return f.call(this, k, v); }; });
   const done = () => page.waitForFunction(() => window.__app.S.result && !window.__app.S.busy && !window.__app.S.dirty, null, { timeout: 120000 });
   await page.setInputFiles('#file', path.join(out, 'giant.dxf'));
-  check('읽기: 도형 15,000개', /닫힌 도형 15000개/.test(await page.textContent('#fileMsg')), (await page.textContent('#fileMsg')).slice(0, 60));
+  check('읽기: 큰 도면은 개수만 센다(15,000개)', /객체 약 15,000개/.test(await page.textContent('#fileMsg')) && await page.evaluate(() => window.__app.S.base.shapes.length === 0), (await page.textContent('#fileMsg')).slice(0, 60));
   await page.click('#btnConvert'); await done(); await page.waitForTimeout(300);
   const st = await page.evaluate(() => { const S = window.__app.S, G = S.base.giant; return G ? { n: G.nShapes, cells: G.nCells, cls: G.classes.length, red: G.nReduced, shapes: S.base.shapes.length, bad: S.result.layers.map(l => l.verify.nBad).join('/'), full: S.result.layers.map(l => l.full.pads + '/' + l.full.traces).join(' ') } : null; });
   check('칸 단위로 변환됨: 대표 칸만 남음', st && st.n === 15000 && st.cells === 3000 && st.cls < 60 && st.red < 3000 && st.bad === '0/0', JSON.stringify(st));

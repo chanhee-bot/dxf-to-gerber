@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-1830';
+const BUILD = '1219-2130';
 
 /* ================================================================
  * 1. 기하 기본
@@ -690,7 +690,8 @@ function parseDxf(text) {
 
 // 블록을 펼쳐 닫힌 도형 목록(mm)으로 만든다
 // cutBlocks: 여러 블록 삽입에 걸친 외곽선을 블록 경계에서 다시 자른다(ODB++ 스텝 묶기용). Gerber만 낼 때는 자르지 않는다.
-function buildBase(dxf, unitMode, cutBlocks, font) {
+// keep: 펼칠 레이어 이름의 Set(없으면 전부). 큰 도면은 출력하지 않는 레이어까지 펼치면 메모리가 모자라므로, 그런 레이어의 객체는 만들지 않고 개수만 센다.
+function buildBase(dxf, unitMode, cutBlocks, font, keep) {
   const U = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 13: 1e-3, 14: 100 };
   let scale = 1, unitText = 'mm';
   if (unitMode === 'inch') { scale = 25.4; unitText = 'inch(지정)'; }
@@ -700,6 +701,9 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
   const base = { shapes: [], ignored: [], notes: [], layerCount: new Map(), scale, unitText, ver: dxf.ver, insts: [] };
   let curInst = -1; // 지금 펼치는 블록 삽입의 번호(inodes). 다 펼친 뒤 스텝 후보 삽입 번호(base.insts)로 바꾼다
   const inodes = []; // 블록 삽입 하나하나(블록 안의 삽입 포함): { name, par, tr(도면 좌표에서 이동만 있음), x, y }
+  const skLay = new Map(), skInst = []; let nSkip = 0; // 펼치지 않은 레이어: 레이어별·삽입별 개수만
+  const skip = (layer, n) => { nSkip += n; base.layerCount.set(layer, (base.layerCount.get(layer) || 0) + n); let q = skLay.get(layer); if (!q) skLay.set(layer, q = { in: 0, out: 0, by: new Map() });
+    if (curInst >= 0) { q.in += n; skInst[curInst] = (skInst[curInst] || 0) + n; const nm = inodes[curInst].name; q.by.set(nm, (q.by.get(nm) || 0) + n); } else q.out += n; };
   for (const n of dxf.layers) base.layerCount.set(n, 0);
   const add = (s, layer) => { if (!s) return; s.id = base.shapes.length; s.layer = layer; if (s.inst === undefined) s.inst = curInst; base.shapes.push(s); base.layerCount.set(layer, (base.layerCount.get(layer) || 0) + 1); };
   const ign = (type, layer, M, x, y, why) => { const p = (isFinite(x) && isFinite(y)) ? mAp(M, x, y) : null; base.ignored.push({ type, layer, x: p ? p[0] : null, y: p ? p[1] : null, why: why || '' }); };
@@ -718,6 +722,7 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
       if (g.paper) continue;
       const layer = (g.layer === '0' && layerOv) ? layerOv : g.layer;
       const Me = g.flip ? mMul(M, [-1, 0, 0, 1, 0, 0]) : M;
+      if (keep && g.t !== 'insert' && !keep.has(layer)) { if (g.t === 'hatch') { if (g.solid) skip(layer, g.paths.length); } else if (g.t === 'poly' || g.t === 'text' || g.t === 'mtext' || g.t === 'line' || g.t === 'arc' || g.t === 'circle' || g.t === 'ellipse') skip(layer, 1); continue; }
       if (g.t === 'poly') {
         let pts = g.pts, closed = g.closed;
         if (!closed && pts.length > 2 && hyp(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-9) { closed = true; pts = pts.slice(0, -1); }
@@ -799,10 +804,11 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
     { // 블록 구성 진단: 블록 이름마다 삽입 수·중첩 단계·삽입 하나에 직접 든 도형 수와 안쪽 삽입 수, 도형이 블록 안/밖 어디에 있는지
       const dep = new Int32Array(n), nSh = new Int32Array(n), nKid = new Int32Array(n), B = new Map(), lay = new Map(); let outside = 0;
       for (let i = 0; i < n; i++) { const d = inodes[i]; dep[i] = d.par < 0 ? 1 : dep[d.par] + 1; if (d.par >= 0) nKid[d.par]++; }
+      for (const [nm, q] of skLay) { lay.set(nm, q); outside += q.out; } for (let i = 0; i < n; i++) if (skInst[i]) nSh[i] += skInst[i];
       for (const s of base.shapes) { let q = lay.get(s.layer); if (!q) lay.set(s.layer, q = { in: 0, out: 0, by: new Map() }); if (s.inst >= 0) { nSh[s.inst]++; q.in++; const nm = inodes[s.inst].name; q.by.set(nm, (q.by.get(nm) || 0) + 1); } else { q.out++; outside++; } }
       for (let i = 0; i < n; i++) { const d = inodes[i]; let q = B.get(d.name); if (!q) B.set(d.name, q = { name: d.name, n: 0, tr: 0, dMin: 99, dMax: 0, sh: 0, kids: 0, kid: new Map() }); q.n++; if (d.tr) q.tr++; if (dep[i] < q.dMin) q.dMin = dep[i]; if (dep[i] > q.dMax) q.dMax = dep[i]; q.sh += nSh[i]; q.kids += nKid[i]; }
       for (let i = 0; i < n; i++) { const d = inodes[i]; if (d.par >= 0) { const q = B.get(inodes[d.par].name); q.kid.set(d.name, (q.kid.get(d.name) || 0) + 1); } }
-      base.blockDiag = { n, kinds: B.size, outside, inside: base.shapes.length - outside,
+      base.blockDiag = { n, kinds: B.size, outside, inside: base.shapes.length + nSkip - outside,
         blocks: [...B.values()].sort((a, b) => b.sh - a.sh || b.n - a.n).slice(0, 12).map(q => ({ name: q.name, n: q.n, tr: q.tr, dMin: q.dMin, dMax: q.dMax, sh: q.sh / q.n, kids: q.kids / q.n, kid: [...q.kid].sort((a, b) => b[1] - a[1]).slice(0, 2).map(a => a[0] + '×' + Math.round(a[1] / q.n)) })),
         layers: [...lay].map(([name, q]) => ({ name, in: q.in, out: q.out, by: [...q.by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(a => a[0] + ' ' + a[1]) })) };
     }
@@ -832,6 +838,7 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
   }
   base.paths = J.left.map(o => { const pts = o.pts.map(q => ({ x: q.x, y: q.y, b: q.b || 0 })); pts[pts.length - 1].b = 0; return { layer: o.layer, type: o.type, pts, bbox: bboxOf(flattenPath(pts, 1e-3)) }; });
   for (const q of base.paths.concat(base.texts)) base.layerCount.set(q.layer, (base.layerCount.get(q.layer) || 0) + 1);
+  if (keep) { base.lean = true; base.nSkip = nSkip; base.keepKey = [...keep].sort().join('\n'); }
   return base;
 }
 
@@ -2453,7 +2460,7 @@ function planCells(base, cfg) {
   const G = { px, py, gx, gy, nShapes: nCand, nCells, nReduced: nRed, nGlobal: nGlob, nPieces: pieces.length, classes: classes.map(q => ({ n: q.n, xs: q.xs, ys: q.ys, rx: gx + (q.rep % nx) * px, ry: gy + Math.floor(q.rep / nx) * py })),
     cen: Int32Array.from(cen), chk: Int32Array.from(chk), glob: Uint8Array.from(glob), chkCells, force: forceR, notes, gbFull: gbF };
   G.mode = 'pitch';
-  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
+  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, lean: base.lean, nSkip: base.nSkip, keepKey: base.keepKey, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
   return G;
 }
 // 칸 단위 변환 — 캐드 블록 기준: 도형이 직접 든 블록 삽입 하나를 칸 하나로 본다(ARRAYRECT 배열의 항목, 배열 안의 배열 포함).
@@ -2559,7 +2566,7 @@ function planBlocks(base, cfg) {
   const names = new Map(); for (const q of classes) names.set(q.name, (names.get(q.name) || 0) + q.n);
   const G = { mode: 'block', unit: med, margin: M, nShapes: nCand, nCells: cells.length, nReduced: nRed, nGlobal: nGlob, nPieces: 0, classes: classes.map(q => ({ n: q.n, xs: q.xs, ys: q.ys, rx: ino[q.rep].x, ry: ino[q.rep].y, name: q.name })),
     blocks: [...names].sort((a, b) => b[1] - a[1]).slice(0, 6), cen: Int32Array.from(cen), chk: Int32Array.from(chk), glob: Uint8Array.from(glob), chkCells, force: forceR, notes: [], gbFull: gbF };
-  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
+  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, lean: base.lean, nSkip: base.nSkip, keepKey: base.keepKey, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
   return G;
 }
 // 칸 나누는 기준을 골라 계획을 세운다. pref: 'auto'(캐드 블록 먼저, 안 되면 도형 간격) | 'block' | 'pitch'
@@ -3212,9 +3219,14 @@ if (typeof document !== 'undefined') (function () {
     catch (e) { setMsg(e.message === 'BINARY' ? '바이너리 DXF는 읽을 수 없습니다. 오토캐드에서 "다른 이름으로 저장 → AutoCAD 2000 DXF"(ASCII)로 다시 저장해 주세요.' : '파일을 읽지 못했습니다: ' + esc(e.message), true); return; }
     loadText(text, name);
   }
+  const keepNow = () => new Set(Object.keys(S.layerTarget).filter(n => S.layerTarget[n] && S.layerTarget[n] !== 'none'));
+  function mkBase(keep) { return buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb' && $('oOdbStep').checked, S.font || null, keep); }
   function rebuildBase(fresh) {
     if (!S.dxf) return;
-    S.base = buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb' && $('oOdbStep').checked, S.font || null);
+    // 먼저 개수만 센다. 큰 도면(객체 S.giantMin개 이상)은 여기서 멈추고, 변환할 때 출력할 레이어만 펼친다(전부 펼치면 브라우저 메모리가 모자람)
+    S.base = buildBase(S.dxf, $('oUnit').value, false, S.font || null, new Set());
+    S.lean = S.base.nSkip >= S.giantMin;
+    if (!S.lean) S.base = mkBase(null);
     const b = S.base, stem = S.fileName.replace(/\.[^.]*$/, '') || 'output';
     if (fresh) {
       // 이름으로 추정: 마스크 → 솔더마스크, 동박처럼 보이는 이름 우선, 외형·치수·부품 같은 이름은 출력 안 함
@@ -3228,8 +3240,8 @@ if (typeof document !== 'undefined') (function () {
         S.layerTarget[name] = t;
       }
     }
-    $('fileInfo').textContent = S.fileName + ' · ' + (b.ver || '버전 표시 없음') + ' · 단위 ' + b.unitText + ' · 닫힌 도형 ' + b.shapes.length + '개';
-    let msg = '읽기 완료: 닫힌 도형 ' + b.shapes.length + '개, 열린 선 ' + (b.paths || []).length + '개, 글자 ' + (b.texts || []).length + '개, 무시한 객체 ' + b.ignored.length + '개.';
+    $('fileInfo').textContent = S.fileName + ' · ' + (b.ver || '버전 표시 없음') + ' · 단위 ' + b.unitText + (S.lean ? ' · 객체 약 ' + b.nSkip.toLocaleString() + '개' : ' · 닫힌 도형 ' + b.shapes.length + '개');
+    let msg = S.lean ? '읽기 완료: 객체 약 ' + b.nSkip.toLocaleString() + '개(큰 도면). 메모리를 아끼려고 개수만 세었고, 변환을 누르면 <b>출력할 레이어만</b> 펼칩니다.' : '읽기 완료: 닫힌 도형 ' + b.shapes.length + '개, 열린 선 ' + (b.paths || []).length + '개, 글자 ' + (b.texts || []).length + '개, 무시한 객체 ' + b.ignored.length + '개.';
     if (b.joined && b.joined.loops) msg += ' 끝이 맞닿은 열린 선 ' + b.joined.parts + '개를 이어 닫힌 외곽선 ' + b.joined.loops + '개로 만들었습니다.';
     if (b.ver && b.ver !== 'AC1015') msg += '<br>참고: 이 파일은 ' + esc(b.ver) + ' 형식입니다(AutoCAD 2000 = AC1015). 읽기는 시도했습니다.';
     if (b.blockDiag && b.blockDiag.n) { const d = b.blockDiag;
@@ -3237,7 +3249,7 @@ if (typeof document !== 'undefined') (function () {
         + '<b>블록별</b> (삽입 수 · 중첩 단계 · 삽입 하나에 직접 든 도형 / 안쪽 삽입)<br>' + d.blocks.map(q => esc(q.name) + ' × ' + q.n.toLocaleString() + (q.tr < q.n ? ' (회전·반전·배율 ' + (q.n - q.tr) + ')' : '') + ' · ' + (q.dMin === q.dMax ? q.dMin : q.dMin + '~' + q.dMax) + '단계 · 도형 ' + (Math.round(q.sh * 10) / 10) + ' / 삽입 ' + (Math.round(q.kids * 10) / 10) + (q.kid.length ? ' [' + esc(q.kid.join(', ')) + ']' : '')).join('<br>')
         + '<br><b>레이어별</b> (블록 안 / 밖 · 도형이 많이 든 블록)<br>' + d.layers.filter(q => q.in + q.out > 0).map(q => esc(q.name) + ': ' + q.in.toLocaleString() + ' / ' + q.out.toLocaleString() + (q.by.length ? ' · ' + esc(q.by.join(', ')) : '')).join('<br>') + '</div></details>'; }
     setMsg(msg, false);
-    if (!b.shapes.length) setMsg('닫힌 도형(폴리선·원 등)을 찾지 못했습니다. 무시한 객체 목록을 확인해 주세요.', true);
+    if (!b.shapes.length && !S.lean) setMsg('닫힌 도형(폴리선·원 등)을 찾지 못했습니다. 무시한 객체 목록을 확인해 주세요.', true);
     renderLayerTable(); renderOutTable(); renderIgnored();
     clearResult(); S.dirty = true; S.dirtyFit = true; updateApply(); if ($('oAuto').checked) convert();
   }
@@ -3319,7 +3331,8 @@ if (typeof document !== 'undefined') (function () {
     try {
       if (!applied) { // 큰 도면: 반복되는 칸을 찾아 대표 칸만 남긴 작은 도면으로 바꾼다(레이어 지정이 바뀌면 다시 찾는다)
         const want = $('oGiant').checked, gkey = JSON.stringify([S.layerTarget, cfg.textOn, $('oGiantBy').value]);
-        if (S.base.reduced && (!want || S.giantKey !== gkey)) { $('busyMsg').textContent = '도면을 다시 펼치는 중…'; await new Promise(r => setTimeout(r, 20)); S.base = buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb' && $('oOdbStep').checked, S.font || null); S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); }
+        const kp = S.lean ? keepNow() : null, kkey = kp ? [...kp].sort().join('\n') : null;
+        if ((S.base.reduced && (!want || S.giantKey !== gkey)) || (S.lean && S.base.keepKey !== kkey)) { $('busyMsg').textContent = S.lean ? '출력할 레이어를 펼치는 중…' : '도면을 다시 펼치는 중…'; await new Promise(r => setTimeout(r, 20)); S.base = null; S.base = mkBase(kp); S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); }
         if (!S.base.reduced) {
           S.giantNote = ''; let n = 0; for (const q of S.base.shapes) if (tgRule(cfg.layers[q.layer])) n++;
           if (want && n >= S.giantMin) {
