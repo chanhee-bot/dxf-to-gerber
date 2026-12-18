@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-2130';
+const BUILD = '1219-2300';
 
 /* ================================================================
  * 1. 기하 기본
@@ -2733,6 +2733,55 @@ function odbPitch(vals) {
     if (cnt) { p = (X[cur] - X[a]) / cnt; const q = Math.round(p * 1e5) / 1e5; if (Math.abs(p - q) * cnt < 3e-5) p = q; } } // 0.00001mm 단위 값에 충분히 가까우면 그 값으로
   return { p, at: X[a], info };
 }
+// 같은 스텝이 놓인 자리([x, y] 목록)를 배열 조각으로 접는다
+// (1) 좌표를 1e-7로 맞춘다(1e-13쯤의 계산 흔들림 때문에 같은 줄이 갈리지 않게) (2) 가장 흔한 간격의 격자에 올려, 꽉 찬 직사각형을 큰 것부터 떼어 낸다
+// (3) 격자에 안 맞는 자리와 자투리는 줄 단위로 접는다(같은 높이·일정 간격 = NX, 같은 줄이 일정 간격으로 쌓이면 NY)
+function odbFoldRows(pos) {
+  const E = 2e-6, rows = [], out = []; pos.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (let i = 0; i < pos.length;) {
+    let j = i + 1, dx = 0;
+    if (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E) { dx = pos[j][0] - pos[i][0]; j++; while (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E && Math.abs(pos[j][0] - pos[j - 1][0] - dx) < E) j++; }
+    rows.push({ x: pos[i][0], y: pos[i][1], dx, nx: j - i }); i = j;
+  }
+  rows.sort((a, b) => a.x - b.x || a.nx - b.nx || a.dx - b.dx || a.y - b.y);
+  for (let i = 0; i < rows.length;) {
+    const a = rows[i]; let j = i + 1, dy = 0; const same = r => Math.abs(r.x - a.x) < E && r.nx === a.nx && Math.abs(r.dx - a.dx) < E;
+    if (j < rows.length && same(rows[j])) { dy = rows[j].y - a.y; j++; while (j < rows.length && same(rows[j]) && Math.abs(rows[j].y - rows[j - 1].y - dy) < E) j++; }
+    out.push({ x: a.x, y: a.y, dx: a.dx, dy, nx: a.nx, ny: j - i }); i = j;
+  }
+  return out;
+}
+function odbFold(pos) {
+  const Q = 1e7, E = 2e-6, big = (a, b) => b.nx * b.ny - a.nx * a.ny;
+  pos = pos.map(p => [Math.round(p[0] * Q) / Q, Math.round(p[1] * Q) / Q]);
+  if (pos.length < 4) return odbFoldRows(pos).sort(big);
+  // 가장 흔한 간격(가로·세로)
+  const gap = k => { const v = [...new Set(pos.map(p => p[k]))].sort((a, b) => a - b), m = new Map(); let best = 0, bn = 0; for (let i = 1; i < v.length; i++) { const d = Math.round((v[i] - v[i - 1]) * 1e6) / 1e6; if (d < 1e-4) continue; const n = (m.get(d) || 0) + 1; m.set(d, n); if (n > bn) { bn = n; best = d; } } return [best, v[0], v[v.length - 1]]; };
+  const [dx, x0, x1] = gap(0), [dy, y0, y1] = gap(1);
+  if (!dx || !dy) return odbFoldRows(pos).sort(big);
+  const W = Math.round((x1 - x0) / dx) + 1, H = Math.round((y1 - y0) / dy) + 1;
+  if (W * H > 4e6 || W * H > pos.length * 50) return odbFoldRows(pos).sort(big);
+  const occ = new Uint8Array(W * H), rest = []; let nOn = 0;
+  for (const p of pos) { const i = Math.round((p[0] - x0) / dx), j = Math.round((p[1] - y0) / dy); if (Math.abs(x0 + i * dx - p[0]) < E && Math.abs(y0 + j * dy - p[1]) < E && !occ[j * W + i]) { occ[j * W + i] = 1; nOn++; } else rest.push(p); }
+  const out = [], hgt = new Int32Array(W), stI = new Int32Array(W + 1), stH = new Int32Array(W + 1);
+  for (let it = 0; it < 400 && nOn > 0; it++) {
+    // 꽉 찬 가장 큰 직사각형(막대 그림 방식)
+    let bA = 0, bi = 0, bj = 0, bw = 0, bh = 0; hgt.fill(0);
+    for (let j = 0; j < H; j++) {
+      let sp = 0;
+      for (let i = 0; i <= W; i++) {
+        const h = i < W ? (hgt[i] = occ[j * W + i] ? hgt[i] + 1 : 0) : 0; let st = i;
+        while (sp && stH[sp - 1] >= h) { sp--; const a = stH[sp] * (i - stI[sp]); if (a > bA) { bA = a; bi = stI[sp]; bw = i - stI[sp]; bh = stH[sp]; bj = j - bh + 1; } st = stI[sp]; }
+        if (h) { stI[sp] = st; stH[sp] = h; sp++; }
+      }
+    }
+    if (bA < 2) break;
+    for (let j = bj; j < bj + bh; j++) occ.fill(0, j * W + bi, j * W + bi + bw);
+    nOn -= bA; out.push({ x: x0 + bi * dx, y: y0 + bj * dy, dx: bw > 1 ? dx : 0, dy: bh > 1 ? dy : 0, nx: bw, ny: bh });
+  }
+  if (nOn > 0) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (occ[j * W + i]) rest.push([x0 + i * dx, y0 + j * dy]);
+  return (rest.length ? out.concat(odbFoldRows(rest)) : out).sort(big);
+}
 function buildOdb1(R, base, opt) {
   const inch = opt.units !== 'mm', tol = opt.apTol || 1e-4;
   const C = v => odbNum(inch ? v / 25.4 : v, inch ? 8 : 6);           // 좌표
@@ -2881,22 +2930,7 @@ function buildOdb1(R, base, opt) {
   let steps = [...groups.values()].sort((a, b) => b.insts.length - a.insts.length);
   const flatAt = (g, dx, dy) => g.lines.forEach((arr, li) => { for (const t of arr) panel[li].push(odbShift(t, dx, dy, inch)); });
   // 같은 스텝이 놓인 자리를 배열 조각으로 접는다: 같은 높이에서 간격이 일정하면 NX로, 같은 줄이 일정 간격으로 쌓이면 NY로
-  const E = 2e-6;
-  const recsOf = g => {
-    const pos = g.insts.map(i => [instX[i], instY[i]]).sort((a, b) => a[1] - b[1] || a[0] - b[0]), rows = [], out = [];
-    for (let i = 0; i < pos.length;) {
-      let j = i + 1, dx = 0;
-      if (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E) { dx = pos[j][0] - pos[i][0]; j++; while (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E && Math.abs(pos[j][0] - pos[j - 1][0] - dx) < E) j++; }
-      rows.push({ x: pos[i][0], y: pos[i][1], dx, nx: j - i }); i = j;
-    }
-    rows.sort((a, b) => a.x - b.x || a.nx - b.nx || a.dx - b.dx || a.y - b.y);
-    for (let i = 0; i < rows.length;) {
-      const a = rows[i]; let j = i + 1, dy = 0; const same = r => Math.abs(r.x - a.x) < E && r.nx === a.nx && Math.abs(r.dx - a.dx) < E;
-      if (j < rows.length && same(rows[j])) { dy = rows[j].y - a.y; j++; while (j < rows.length && same(rows[j]) && Math.abs(rows[j].y - rows[j - 1].y - dy) < E) j++; }
-      out.push({ x: a.x, y: a.y, dx: a.dx, dy, nx: a.nx, ny: j - i }); i = j;
-    }
-    return out.sort((a, b) => b.nx * b.ny - a.nx * a.ny);
-  };
+  const recsOf = g => odbFold(g.insts.map(i => [instX[i], instY[i]]));
   // 배열 조각 하나 = 스텝 하나. CAM(CoreCAM)은 반복 줄마다 블록 패드 한 줄을 만들기 때문에, 같은 스텝을 여러 조각으로 두면 목록에 같은 이름이 여러 번 나온다.
   // → 조각마다 이름을 따로 주고, 반복 수가 적은 조각(minRep 미만)은 스텝으로 두지 않고 패널에 풀어 적는다.
   // 캐드 블록 기준이면 최소 반복 수를 보지 않고 2번 이상이면 스텝

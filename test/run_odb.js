@@ -150,5 +150,16 @@ async function one(label, dxfText, layers, extra, expectSteps) {
     let ok = true, msg = ''; try { cp.execFileSync('tar', ['xzf', tgz, '-C', dir]); const m = fs.readFileSync(path.join(dir, r.odb.job, 'matrix', 'matrix'), 'utf8'); ok = m.includes('STEP {') && fs.existsSync(path.join(dir, r.odb.job, 'steps', 'panel', 'layers', r.odb.layers[0], 'features')); msg = r.odb.files.size + '개 파일'; } catch (e) { ok = false; msg = String(e).slice(0, 120); }
     check(nm + '.tgz 풀기', ok, msg);
   }
+  { // 스텝 자리 접기: 계산 흔들림(1e-13)이 있어도, 가운데가 빈 격자여도 큰 직사각형부터
+    console.log('\n스텝 자리 접기(odbFold)');
+    const pos = []; for (let j = 0; j < 40; j++) for (let i = 0; i < 30; i++) { if (j === 20 && i >= 10 && i < 14) continue; pos.push([5.1 + i * 2.574 + (j % 3 === 1 && (i === 0 || i === 29) ? 3e-13 : 0), -7.3 + j * 2.574 - (j % 3 === 1 && (i === 0 || i === 29) ? 2e-13 : 0)]); }
+    const r = odbFold(pos.map(p => p.slice())), seen = new Set(); let n = 0, bad = 0;
+    for (const q of r) for (let b = 0; b < q.ny; b++) for (let a = 0; a < q.nx; a++) { n++; const k = Math.round((q.x + a * q.dx) * 1e5) + ',' + Math.round((q.y + b * q.dy) * 1e5); if (seen.has(k)) bad++; seen.add(k); }
+    for (const p of pos) if (!seen.has(Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5))) bad++;
+    check('펼친 자리가 원래와 같음', n === pos.length && !bad, n + '/' + pos.length);
+    check('조각 4개 이하(큰 직사각형 2개 + 빈 곳 양옆)', r.length <= 4 && r[0].nx === 30 && r[0].ny >= 19, r.map(q => q.nx + '×' + q.ny).join(' '));
+    const r2 = odbFold([[0, 0], [1, 0], [2.5, 0], [7, 3], [7, 5], [7, 7]]); let n2 = 0; for (const q of r2) n2 += q.nx * q.ny;
+    check('격자가 아닌 자리도 빠짐없이', n2 === 6, r2.map(q => q.nx + '×' + q.ny).join(' '));
+  }
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
