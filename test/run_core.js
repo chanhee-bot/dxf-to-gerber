@@ -374,11 +374,12 @@ function check(name, cond, info) { if (!cond) fails++; console.log((cond ? '  ok
     const B = Math.tan(Math.PI / 8) * 0.74, yU = 12.2 + 3.25 * 1.35 / 3.3;
     const sharp = [[0.7, yU], [0.7, 22], [0.54, 22], [0.54, 17], [0.16, 17], [0.16, 22], [0, 22], [0, 13.4], [3.3, 12.05], [3.3, 0], [3.95, 0], [3.95, 12.2]];
     const round = [[0.7, yU + 0.05], [0.7, 22], [0.54, 22], [0.54, 17.05, -Math.tan(Math.PI / 8)], [0.49, 17], [0.21, 17, -Math.tan(Math.PI / 8)], [0.16, 17.05], [0.16, 22], [0, 22], [0, 13.45, B], [0.03, 13.39], [3.27, 12.06], [3.3, 12.0], [3.3, 0], [3.95, 0], [3.95, 12.15], [3.92, 12.21], [0.73, yU - 0.01]];
-    for (const [nm, pts] of [['뾰족한 모서리', sharp], ['둥근 모서리', round]]) {
+    const jog = [[1.224, 13.24 + 0.574 * 0.4528], [1.224, 22], [1.064, 22], [1.064, 17], [0.69, 17], [0.69, 22], [0.53, 22], [0.53, 13.21 + 0.53 * 0.4528], [0, 13.21], [0, 0], [0.65, 0], [0.65, 13.24]]; // 굵은 세로 선 둘(0.65, 0.694)이 폭 0.24의 짧은 대각 목으로 어긋남: 가는 쪽 폭이나 그 절반으로는 목을 못 지나고 1/4 폭이어야 이어진다
+    for (const [nm, pts] of [['뾰족한 모서리', sharp], ['둥근 모서리', round], ['짧은 대각으로 어긋나는 굵은 선', jog]]) {
       const o = [], w = (c, v) => o.push(String(c), String(v)); w(0, 'SECTION'); w(2, 'ENTITIES'); w(0, 'LWPOLYLINE'); w(8, 'CU'); w(90, pts.length); w(70, 1); for (const p of pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); } w(0, 'ENDSEC'); w(0, 'EOF');
       const RJ = await convertAll(buildBase(parseDxf(o.join('\n')), 'auto'), { layers: { CU: 'cu1' }, files: {}, mirror: {}, origin: 'dxf', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: false, padCut: true, overrides: {}, voids: {} });
       const s = RJ.layers[0].shapes[0], st = s.strokes || [], ws = [...new Set(st.map(k => k.w.toFixed(3)))].sort().join(',');
-      check(nm + ': 선으로 복원, 중심선이 모두 한 덩어리로 이어짐', s.role === 'trace' && st.length >= 5 && groups(st) === 1 && RJ.layers[0].verify.nBad === 0, '선 ' + st.length + '개 폭 ' + ws + ' 덩어리 ' + groups(st) + ' 차이 ' + (s.diff ? s.diff.maxDev.toFixed(4) : '-'));
+      check(nm + ': 선으로 복원, 중심선이 모두 한 덩어리로 이어짐', s.role === 'trace' && st.length >= 5 && groups(st) === 1 && (pts !== jog || st.some(k => Math.abs(k.w - 0.1625) < 1e-3)) && RJ.layers[0].verify.nBad === 0, '선 ' + st.length + '개 폭 ' + ws + ' 덩어리 ' + groups(st) + ' 차이 ' + (s.diff ? s.diff.maxDev.toFixed(4) : '-'));
     }
   }
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과');

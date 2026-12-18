@@ -177,7 +177,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-0500';
+const BUILD = '1221-0600';
 
 /* ================================================================
  * 1. 기하 기본
@@ -1409,7 +1409,7 @@ function reconstructTrace(poly, inAllowed, inNeighbor, piece) {
         else { const al = dx * a.ox + dy * a.oy; if (al > 1e-7 && a.ox * b.ox + a.oy * b.oy < 0) cand.push([[a.x, a.y], [a.x + a.ox * al / 2, a.y + a.oy * al / 2], [b.x - a.ox * al / 2, b.y - a.oy * al / 2], [b.x, b.y]]); }
         cand.push([[a.x, a.y], [b.x, b.y]]);
         let done = false;
-        for (const w of [Math.min(a.w, b.w), Math.min(a.w, b.w) / 2]) { if (done) break;
+        for (const w of [Math.min(a.w, b.w), Math.min(a.w, b.w) / 2, Math.min(a.w, b.w) / 4]) { if (done) break; // 좁은 목(짧은 대각으로 어긋나는 자리 등)을 지나야 하면 1/4 폭까지 줄여 본다
           for (const path of cand) { let ok = true; for (let i = 0; i + 1 < path.length && ok; i++) ok = legOk(path[i][0], path[i][1], path[i + 1][0], path[i + 1][1], w / 2); if (!ok) continue;
             const from = strokes.length; for (let i = 0; i + 1 < path.length; i++) if (hyp(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) > 1e-6) strokes.push({ x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1], w });
             joinFrom(from); done = true; break; } }
