@@ -114,6 +114,8 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       </div>
       <label for="oOpenOn" title="오토캐드에서 분해한 글자처럼, 동박·면 규칙 층의 열린 선(선·호·열린 폴리선)을 둥근 조리개 선으로 냅니다. 끄면 무시 목록에 남습니다. 선 규칙 층은 이 옵션과 상관없이 선으로 냅니다.">동박·면 층의 열린 선을 선으로 내기</label><input type="checkbox" id="oOpenOn" checked>
       <label for="oOpenW">열린 선 선폭 (mm)</label><input type="number" id="oOpenW" value="0.1" min="0.001" step="0.05">
+      <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 이때 미리보기에는 대표 칸과 그 둘레만 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
+      <label for="oGiantBy" title="칸 단위 변환에서 칸을 나누는 기준. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
     </div>
   </div>
   <div class="card">
@@ -133,14 +135,16 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       <select id="oFormat"><option value="gerber">Gerber (RS-274X)</option><option value="odb">ODB++</option></select>
     </div>
     <table id="outTbl"><thead><tr><th>출력</th><th>파일 이름</th><th title="ODB++ 안의 층 이름(matrix와 layers 폴더 이름). 영문 소문자·숫자·_ + - . 만 쓸 수 있어 그 밖의 글자는 _로 바뀝니다. 같은 이름이 있으면 뒤에 번호가 붙습니다.">ODB++ 층 이름</th><th title="좌우 반전(아랫면을 뒤집어 볼 때)">좌우 반전</th><th></th></tr></thead><tbody><tr><td colspan="5" class="muted">도면을 열면 표시됩니다.</td></tr></tbody></table>
+    <div id="giantOut" class="muted" style="display:none;margin-top:8px;line-height:1.5"><b style="color:#b45309">칸 단위로 변환한 큰 도면입니다.</b> 출력 형식을 ODB++로 바꿔 내려받으세요(Gerber는 전체를 펼쳐야 해서 지원하지 않습니다).</div>
     <div id="gerberOut" style="margin-top:8px"><button id="btnZip" class="primary" disabled>전체 zip 내려받기</button> <span class="muted">층별 파일은 위 표의 "내려받기"</span></div>
     <div id="odbOut" style="display:none">
     <div class="opts" style="margin-top:8px">
       <label for="oOdbUnit" title="inch: 단위 표시 없이 inch·mil로 적는 옛 형식(7.0). 오래된 CAM도 읽습니다. mm: UNITS=MM을 적는 8.1 형식.">단위·형식</label>
       <select id="oOdbUnit"><option value="mm" selected>mm (8.1)</option><option value="inch">inch (7.0, 옛 형식)</option></select>
       <label for="oOdbStep" title="내용이 똑같이 반복되는 부분을 스텝 하나로 묶고 패널에서 반복 배치합니다. 먼저 DXF 블록 삽입 기준으로 묶고, 동박이 블록에 들어 있지 않으면 패드 간격에서 반복 칸을 자동으로 찾아 묶습니다. 끄면 전부 패널 스텝에 풀어 적습니다.">반복되는 부분을 스텝으로 묶기</label><input type="checkbox" id="oOdbStep" checked>
-      <label for="oOdbMin" title="같은 스텝이 한 배열로 이만큼 이상 반복될 때만 스텝으로 둡니다. 그보다 적게 반복되는 조각(가장자리 칸 등)은 스텝으로 두지 않고 패널에 풀어 적습니다. CAM에서는 반복 배치 줄 하나가 블록 패드 한 줄이 되므로, 값을 키우면 블록 패드 목록이 짧아집니다(파일은 조금 커짐).">스텝으로 둘 최소 반복 수</label><input type="number" id="oOdbMin" value="100" min="2" step="1">
+      <label for="oOdbMin" title="캐드 블록 기준으로 묶을 때는 이 값을 보지 않고 2번 이상 반복되면 항상 스텝으로 둡니다. 아래는 반복 칸을 자동으로 찾아 묶을 때의 설명입니다. 같은 스텝이 한 배열로 이만큼 이상 반복될 때만 스텝으로 둡니다. 그보다 적게 반복되는 조각(가장자리 칸 등)은 스텝으로 두지 않고 패널에 풀어 적습니다. CAM에서는 반복 배치 줄 하나가 블록 패드 한 줄이 되므로, 값을 키우면 블록 패드 목록이 짧아집니다(파일은 조금 커짐).">스텝으로 둘 최소 반복 수</label><input type="number" id="oOdbMin" value="100" min="2" step="1">
       <label for="oOdbArc" title="영역(모서리 채움·대체 영역·회전 패드 심벌)의 호를 짧은 직선 여러 개로 바꿔 적습니다(차이 0.0002mm 이하). CoreCAM은 영역 안의 호를 0.001mm쯤의 선분 수백 개로 쪼개 읽어서(Import 보고서의 Sectorize Arc) 호가 많으면 불러오기가 끝나지 않으므로 켜 두는 것을 권합니다. 끄면 호(OC)로 적습니다.">영역의 호를 꺾은선으로 적기</label><input type="checkbox" id="oOdbArc" checked>
+      <label for="oOdbOne" title="켜면 내용이 똑같은 스텝은 이름 하나(스텝 하나)만 만들고, 배열 조각마다 반복 줄만 따로 적습니다(예: pixel 하나에 반복 줄 23개). 끄면 배열 조각마다 스텝을 따로 만듭니다(pixel, pixel_2 … 내용은 같음). CoreCAM은 반복 줄마다 블록 패드 목록에 한 줄을 만들므로, 켜면 목록에 같은 이름이 여러 줄 보일 수 있습니다.">같은 내용은 스텝 하나로 (배열 조각은 반복 줄로)</label><input type="checkbox" id="oOdbOne" checked>
     </div>
     <div style="margin-top:8px"><button id="btnOdbTgz" class="primary" disabled>ODB++ 내려받기 (.tgz)</button> <button id="btnOdbZip" disabled>ODB++ (.zip)</button></div>
     <div id="odbMsg" class="muted" style="margin-top:6px;line-height:1.5">변환 결과(선·플래시·영역)를 ODB++ 폴더 구조로 적습니다. 만든 뒤 다시 읽어 변환 결과와 요소 하나하나 대조합니다. 층 이름·좌우 반전은 위 표를 따릅니다. 작업 이름은 DXF 파일 이름에서 나옵니다.</div>
@@ -172,7 +176,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1127-0030';
+const BUILD = '1220-1900';
 
 /* ================================================================
  * 1. 기하 기본
@@ -687,7 +691,8 @@ function parseDxf(text) {
 
 // 블록을 펼쳐 닫힌 도형 목록(mm)으로 만든다
 // cutBlocks: 여러 블록 삽입에 걸친 외곽선을 블록 경계에서 다시 자른다(ODB++ 스텝 묶기용). Gerber만 낼 때는 자르지 않는다.
-function buildBase(dxf, unitMode, cutBlocks, font) {
+// keep: 펼칠 레이어 이름의 Set(없으면 전부). 큰 도면은 출력하지 않는 레이어까지 펼치면 메모리가 모자라므로, 그런 레이어의 객체는 만들지 않고 개수만 센다.
+function buildBase(dxf, unitMode, cutBlocks, font, keep) {
   const U = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 13: 1e-3, 14: 100 };
   let scale = 1, unitText = 'mm';
   if (unitMode === 'inch') { scale = 25.4; unitText = 'inch(지정)'; }
@@ -697,6 +702,9 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
   const base = { shapes: [], ignored: [], notes: [], layerCount: new Map(), scale, unitText, ver: dxf.ver, insts: [] };
   let curInst = -1; // 지금 펼치는 블록 삽입의 번호(inodes). 다 펼친 뒤 스텝 후보 삽입 번호(base.insts)로 바꾼다
   const inodes = []; // 블록 삽입 하나하나(블록 안의 삽입 포함): { name, par, tr(도면 좌표에서 이동만 있음), x, y }
+  const skLay = new Map(), skInst = []; let nSkip = 0; // 펼치지 않은 레이어: 레이어별·삽입별 개수만
+  const skip = (layer, n) => { nSkip += n; base.layerCount.set(layer, (base.layerCount.get(layer) || 0) + n); let q = skLay.get(layer); if (!q) skLay.set(layer, q = { in: 0, out: 0, by: new Map() });
+    if (curInst >= 0) { q.in += n; skInst[curInst] = (skInst[curInst] || 0) + n; const nm = inodes[curInst].name; q.by.set(nm, (q.by.get(nm) || 0) + n); } else q.out += n; };
   for (const n of dxf.layers) base.layerCount.set(n, 0);
   const add = (s, layer) => { if (!s) return; s.id = base.shapes.length; s.layer = layer; if (s.inst === undefined) s.inst = curInst; base.shapes.push(s); base.layerCount.set(layer, (base.layerCount.get(layer) || 0) + 1); };
   const ign = (type, layer, M, x, y, why) => { const p = (isFinite(x) && isFinite(y)) ? mAp(M, x, y) : null; base.ignored.push({ type, layer, x: p ? p[0] : null, y: p ? p[1] : null, why: why || '' }); };
@@ -715,6 +723,7 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
       if (g.paper) continue;
       const layer = (g.layer === '0' && layerOv) ? layerOv : g.layer;
       const Me = g.flip ? mMul(M, [-1, 0, 0, 1, 0, 0]) : M;
+      if (keep && g.t !== 'insert' && !keep.has(layer)) { if (g.t === 'hatch') { if (g.solid) skip(layer, g.paths.length); } else if (g.t === 'poly' || g.t === 'text' || g.t === 'mtext' || g.t === 'line' || g.t === 'arc' || g.t === 'circle' || g.t === 'ellipse') skip(layer, 1); continue; }
       if (g.t === 'poly') {
         let pts = g.pts, closed = g.closed;
         if (!closed && pts.length > 2 && hyp(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 1e-9) { closed = true; pts = pts.slice(0, -1); }
@@ -793,7 +802,19 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
       front = next;
     }
     for (let i = 0; i < n; i++) res[i] = idx[i] >= 0 ? idx[i] : inodes[i].par < 0 ? -1 : res[inodes[i].par];
-    for (const s of base.shapes) s.inst = s.inst >= 0 ? res[s.inst] : -1;
+    { // 블록 구성 진단: 블록 이름마다 삽입 수·중첩 단계·삽입 하나에 직접 든 도형 수와 안쪽 삽입 수, 도형이 블록 안/밖 어디에 있는지
+      const dep = new Int32Array(n), nSh = new Int32Array(n), nKid = new Int32Array(n), B = new Map(), lay = new Map(); let outside = 0;
+      for (let i = 0; i < n; i++) { const d = inodes[i]; dep[i] = d.par < 0 ? 1 : dep[d.par] + 1; if (d.par >= 0) nKid[d.par]++; }
+      for (const [nm, q] of skLay) { lay.set(nm, q); outside += q.out; } for (let i = 0; i < n; i++) if (skInst[i]) nSh[i] += skInst[i];
+      for (const s of base.shapes) { let q = lay.get(s.layer); if (!q) lay.set(s.layer, q = { in: 0, out: 0, by: new Map() }); if (s.inst >= 0) { nSh[s.inst]++; q.in++; const nm = inodes[s.inst].name; q.by.set(nm, (q.by.get(nm) || 0) + 1); } else { q.out++; outside++; } }
+      for (let i = 0; i < n; i++) { const d = inodes[i]; let q = B.get(d.name); if (!q) B.set(d.name, q = { name: d.name, n: 0, tr: 0, dMin: 99, dMax: 0, sh: 0, kids: 0, kid: new Map() }); q.n++; if (d.tr) q.tr++; if (dep[i] < q.dMin) q.dMin = dep[i]; if (dep[i] > q.dMax) q.dMax = dep[i]; q.sh += nSh[i]; q.kids += nKid[i]; }
+      for (let i = 0; i < n; i++) { const d = inodes[i]; if (d.par >= 0) { const q = B.get(inodes[d.par].name); q.kid.set(d.name, (q.kid.get(d.name) || 0) + 1); } }
+      base.blockDiag = { n, kinds: B.size, outside, inside: base.shapes.length + nSkip - outside,
+        blocks: [...B.values()].sort((a, b) => b.sh - a.sh || b.n - a.n).slice(0, 12).map(q => ({ name: q.name, n: q.n, tr: q.tr, dMin: q.dMin, dMax: q.dMax, sh: q.sh / q.n, kids: q.kids / q.n, kid: [...q.kid].sort((a, b) => b[1] - a[1]).slice(0, 2).map(a => a[0] + '×' + Math.round(a[1] / q.n)) })),
+        layers: [...lay].map(([name, q]) => ({ name, in: q.in, out: q.out, by: [...q.by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(a => a[0] + ' ' + a[1]) })) };
+    }
+    for (const s of base.shapes) { s.ino = s.inst >= 0 ? s.inst : -1; s.inst = s.inst >= 0 ? res[s.inst] : -1; }
+    base.inodes = inodes;
     for (const o of opens) o.inst = o.inst >= 0 ? res[o.inst] : -1;
     base.instStat = { n, top, nonTr, kinds: all.size, used: base.insts.length, deep, names: [...all].sort((a, b) => b[1] - a[1]).slice(0, 5) };
   }
@@ -818,6 +839,7 @@ function buildBase(dxf, unitMode, cutBlocks, font) {
   }
   base.paths = J.left.map(o => { const pts = o.pts.map(q => ({ x: q.x, y: q.y, b: q.b || 0 })); pts[pts.length - 1].b = 0; return { layer: o.layer, type: o.type, pts, bbox: bboxOf(flattenPath(pts, 1e-3)) }; });
   for (const q of base.paths.concat(base.texts)) base.layerCount.set(q.layer, (base.layerCount.get(q.layer) || 0) + 1);
+  if (keep) { base.lean = true; base.nSkip = nSkip; base.keepKey = [...keep].sort().join('\n'); }
   return base;
 }
 
@@ -1181,7 +1203,7 @@ function convexClipArea(P, Q) {
   return out.length > 2 ? Math.abs(polyArea(out)) : 0;
 }
 // poly: 반시계 방향 꼭짓점 [[x,y]..]. inAllowed(x,y): 이 객체나 맞닿은 이웃 안인가. inNeighbor(x,y): 이웃 안인가.
-function reconstructTrace(poly, inAllowed, inNeighbor) {
+function reconstructTrace(poly, inAllowed, inNeighbor, piece) {
   const n = poly.length;
   if (n < 4) return { ok: false, why: '꼭짓점이 4개 미만' };
   if (n > 400) return { ok: false, why: '꼭짓점이 너무 많음(' + n + '개)' };
@@ -1238,7 +1260,7 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
   const S = [];
   for (const c of cands) { let ok = true; for (const s of S) if (convexClipArea(c.rect, s.rect) > 1e-4 * Math.min(c.area, s.area)) { ok = false; break; } if (ok) S.push(c); }
   { let b = S[0]; for (const s of S) if (s.len / s.w > b.len / b.w) b = s; if (b !== S[0]) { S.splice(S.indexOf(b), 1); S.unshift(b); } } // S[0] = 가장 길쭉한 구간
-  if (n > 4 && S[0].len / S[0].w < 1.5) return { ok: false, why: '배선 모양이 아님(가장 긴 구간도 길이÷폭 1.5 미만)' };
+  if (!piece && n > 4 && S[0].len / S[0].w < 1.5) return { ok: false, why: '배선 모양이 아님(가장 긴 구간도 길이÷폭 1.5 미만)' };
   // (3) 구간 양 끝의 현(chord)으로 외곽선을 나눠, 구간 사이에 남는 조각(꺾임·분기·테이퍼·끝단)을 구한다
   const IV = [];
   S.forEach((s, si) => { s.ivI = { edge: s.i, a: s.t0, b: s.t1, sec: si, startEnd: 'A' }; s.ivK = { edge: s.k, a: s.k0, b: s.k1, sec: si, startEnd: 'B' }; IV.push(s.ivI, s.ivK); });
@@ -1328,6 +1350,7 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
       res[nm] = ch;
     }
     if (res.A === null || res.B === null || s.len + res.A + res.B < 1e-4) { fills.push(s.rect); s.noStroke = true; continue; }
+    s.si = strokes.length;
     strokes.push({ x1: s.a[0] - s.ux * res.A, y1: s.a[1] - s.uy * res.A, x2: s.b[0] + s.ux * res.B, y2: s.b[1] + s.uy * res.B, w: s.w });
     for (const nm of ['A', 'B']) {
       if (res[nm] !== -r) continue;
@@ -1354,6 +1377,38 @@ function reconstructTrace(poly, inAllowed, inNeighbor) {
       if (hyp(x2 - x1, y2 - y1) < 1e-6) continue;
       let ok = true; for (let k = 0; k <= 8 && ok; k++) ok = fit(x1 + (x2 - x1) * k / 8, y1 + (y2 - y1) * k / 8, w / 2);
       if (ok) strokes.push({ x1, y1, x2, y2, w });
+    }
+  }
+  // (5-2) 연결 보증: 같은 조각(또는 선이 못 된 짧은 구간으로 이어진 조각들)에 들어온 선 끝끼리 겹쳐 있지 않으면, 가는 쪽 폭의 이음 선으로 잇는다.
+  //       길은 모양을 따라가는 것부터(두 끝의 연장선이 만나는 점을 거치는 ㄱ자 → 평행이면 가운데에서 건너는 ㄹ자 → 곧은 선), 밖으로 나가지 않는 첫 길. 채움 영역은 그대로 둔다.
+  if (strokes.length > 1) {
+    const segD = (a, b) => { const d1 = (b.x2 - b.x1) * (a.y1 - b.y1) - (b.y2 - b.y1) * (a.x1 - b.x1), d2 = (b.x2 - b.x1) * (a.y2 - b.y1) - (b.y2 - b.y1) * (a.x2 - b.x1), d3 = (a.x2 - a.x1) * (b.y1 - a.y1) - (a.y2 - a.y1) * (b.x1 - a.x1), d4 = (a.x2 - a.x1) * (b.y2 - a.y1) - (a.y2 - a.y1) * (b.x2 - a.x1);
+      if (d1 * d2 < 0 && d3 * d4 < 0) return 0; return Math.min(dSeg(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2), dSeg(a.x2, a.y2, b.x1, b.y1, b.x2, b.y2), dSeg(b.x1, b.y1, a.x1, a.y1, a.x2, a.y2), dSeg(b.x2, b.y2, a.x1, a.y1, a.x2, a.y2)); };
+    const par = [], find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+    const joinFrom = from => { for (let i = from; i < strokes.length; i++) { par[i] = i; const a = strokes[i]; for (let j = 0; j < i; j++) { const b = strokes[j]; if (find(i) !== find(j) && segD(a, b) <= (a.w + b.w) / 2 - 0.2 * Math.min(a.w, b.w)) par[find(i)] = find(j); } } };
+    joinFrom(0);
+    const cp = cells.map((c, i) => i), cfind = i => { while (cp[i] !== i) i = cp[i] = cp[cp[i]]; return i; };
+    cells.forEach((cell, ci) => { for (const en of cell.ends) en.ci = ci; });
+    for (const sec of S) if (sec.noStroke && sec.endA && sec.endB) cp[cfind(sec.endA.ci)] = cfind(sec.endB.ci);
+    const blobs = new Map();
+    cells.forEach((cell, ci) => { for (const en of cell.ends) { const sec = S[en.sec]; if (sec.noStroke || sec.si == null) continue; const k = strokes[sec.si], g = cfind(ci); let a = blobs.get(g); if (!a) blobs.set(g, a = []); a.push({ en, si: sec.si, w: sec.w, x: en.end === 'A' ? k.x1 : k.x2, y: en.end === 'A' ? k.y1 : k.y2, ox: en.pt.ox, oy: en.pt.oy }); } });
+    const legOk = (x1, y1, x2, y2, r) => { const n = Math.min(64, Math.max(8, Math.ceil(hyp(x2 - x1, y2 - y1) / (r / 2)))); for (let i = 0; i <= n; i++) if (!fit(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, r)) return false; return true; };
+    for (const E of blobs.values()) {
+      if (E.length < 2 || E.length > 12) continue;
+      const pairs = []; for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) pairs.push([hyp(E[i].x - E[j].x, E[i].y - E[j].y), E[i], E[j]]);
+      pairs.sort((p, q) => p[0] - q[0]);
+      for (const [d, a, b] of pairs) {
+        if (find(a.si) === find(b.si) || d < 1e-6) continue;
+        const cand = [], den = a.ox * b.oy - a.oy * b.ox, dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.abs(den) > 1e-6) { const ta = (dx * b.oy - dy * b.ox) / den, tb = (dx * a.oy - dy * a.ox) / den; if (ta > -1e-7 && tb > -1e-7) cand.push([[a.x, a.y], [a.x + a.ox * ta, a.y + a.oy * ta], [b.x, b.y]]); }
+        else { const al = dx * a.ox + dy * a.oy; if (al > 1e-7 && a.ox * b.ox + a.oy * b.oy < 0) cand.push([[a.x, a.y], [a.x + a.ox * al / 2, a.y + a.oy * al / 2], [b.x - a.ox * al / 2, b.y - a.oy * al / 2], [b.x, b.y]]); }
+        cand.push([[a.x, a.y], [b.x, b.y]]);
+        let done = false;
+        for (const w of [Math.min(a.w, b.w), Math.min(a.w, b.w) / 2]) { if (done) break;
+          for (const path of cand) { let ok = true; for (let i = 0; i + 1 < path.length && ok; i++) ok = legOk(path[i][0], path[i][1], path[i + 1][0], path[i + 1][1], w / 2); if (!ok) continue;
+            const from = strokes.length; for (let i = 0; i + 1 < path.length; i++) if (hyp(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]) > 1e-6) strokes.push({ x1: path[i][0], y1: path[i][1], x2: path[i + 1][0], y2: path[i + 1][1], w });
+            joinFrom(from); done = true; break; } }
+      }
     }
   }
   if (!strokes.length) return { ok: false, why: '선으로 바꿀 수 있는 구간이 없음' };
@@ -1856,10 +1911,11 @@ function workShape(s, ox, oy, mir) {
 function packPts(pts) { const d = new Float64Array(pts.length * 3); for (let i = 0; i < pts.length; i++) { d[3 * i] = pts[i].x; d[3 * i + 1] = pts[i].y; d[3 * i + 2] = pts[i].b || 0; } return d; }
 function shapeFrom(d, extra) { const pts = []; for (let i = 0; i < d.length; i += 3) pts.push({ x: d[i], y: d[i + 1], b: d[i + 2] }); return finishShape(Object.assign(new Shape(), { pts }, extra || {})); }
 // 배선 하나 복원: s = 대상, nb = 맞닿은 이웃
-function traceCore(s, nb, fillPoly) {
+function traceCore(s, nb, fillPoly, piece) { // piece: 큰 외곽선을 잘라 낸 토막(배선의 일부임이 분명하므로 짧아도 '면 모양'으로 보지 않는다)
+  if (piece === undefined) piece = !!(s.cuts && s.cuts.length);
   const inNb = (x, y) => { for (const o of nb) if (inTol(o, x, y, 1e-6)) return true; return false; };
   const T = s.hasArc ? flattenTagged(s.pts, TRACE_FLAT) : null, poly0 = T ? T.poly : s.pts.map(p => [p.x, p.y]);
-  const r = reconstructTrace(poly0, (x, y) => inTol(s, x, y, 1e-6) || inNb(x, y), inNb);
+  const r = reconstructTrace(poly0, (x, y) => inTol(s, x, y, 1e-6) || inNb(x, y), inNb, piece);
   if (!r.ok) return { ok: false, why: r.why };
   const idx = T ? new Map(poly0.map((q, i) => [ptKey(q), i])) : null;
   return { ok: true, strokes: r.strokes, fills: r.fills.map(f => packFill(f, fillPoly ? null : T, idx)), warns: r.warns };
@@ -1877,7 +1933,7 @@ function mkAtomL() { const C = new Map(); return o => { let a = C.get(o); if (!a
 const cleanAtom = a => a.t === 'd' ? { t: 'd', cx: a.cx, cy: a.cy, r: a.r, pol: a.pol, bb: a.bb } : a.t === 'c' ? { t: 'c', x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, r: a.r, pol: a.pol, q: a.q, bb: a.bb } : { t: 'p', pts: a.pts, pol: a.pol, bb: a.bb };
 function workerHandle(m) {
   FLAT_C.clear(); COARSE_C.clear(); FLAT_N = COARSE_N = 0; PRIM_C.clear(); // 워커마다 기억이 쌓이지 않게(메모리)
-  if (m.cmd === 'trace') return m.tasks.map(t => { const r = traceCore(shapeFrom(t.P), t.nb.map(d => shapeFrom(d)), m.fillPoly); r.id = t.id; return r; });
+  if (m.cmd === 'trace') return m.tasks.map(t => { const r = traceCore(shapeFrom(t.P), t.nb.map(d => shapeFrom(d)), m.fillPoly, !!t.pc); r.id = t.id; return r; });
   if (m.cmd === 'cmp') {
     const grid = new Grid(m.cs), pg = new Grid(m.cs), tcap = new Grid(m.cs), byId = new Map(), atomL = mkAtomL();
     for (const q of m.shapes) { const sh = shapeFrom(q.P, { id: q.id, level: q.level }); byId.set(q.id, sh); grid.add(sh.bbox, sh); }
@@ -1986,6 +2042,10 @@ async function convertLayerInc(L, cfg, chg, tick) {
   for (const s of touched) { s.lines = s.contacts = null; }
   L.times = { prep: 0, contact: 0, trace: tTrace, write: tWrite, compare: tCmp, cores: 1 }; L.partial = { changed: A.size, compared: D.size };
 }
+// 큰 도형을 처리하기 직전에 화면 쪽에 알린다(탭이 죽은 뒤 어느 도형에서 멈췄는지 남기려고). 화면이 없으면 아무 일도 하지 않는다.
+let BIG_NOTE = null;
+function noteBig(stage, s, label) { if (!BIG_NOTE) return; const b = s.bbox, w = b[2] - b[0], h = b[3] - b[1]; if (w < 30 && h < 30 && s.pts.length < 1500) return;
+  BIG_NOTE(label + ': ' + stage + ' — 큰 도형 #' + s.id + ' (' + s.layer + ', ' + w.toFixed(1) + '×' + h.toFixed(1) + 'mm, 꼭짓점 ' + s.pts.length + '개' + (s.role ? ', ' + s.role : '') + ')'); }
 async function convertLayer(L, cfg, tick, pool) {
   const T0 = Date.now(), times = L.times = { prep: L.prepMs || 0, contact: 0, trace: 0, write: 0, compare: 0, cores: 1 };
   const W = L.warnings, S = L.shapes;
@@ -2008,6 +2068,7 @@ async function convertLayer(L, cfg, tick, pool) {
   await tick(L.label + ': 맞닿음·겹침 검사');
   let cnt = 0;
   for (const s of act) {
+    noteBig('맞닿음·겹침 검사', s, L.label);
     for (const o of grid.query(s.bbox, CT)) {
       if (o.id <= s.id) continue;
       findContacts(s, o);
@@ -2041,13 +2102,14 @@ async function convertLayer(L, cfg, tick, pool) {
     try {
       const CH = 150, nCh = Math.ceil(traces.length / CH), byId = new Map(traces.map(s => [s.id, s]));
       await tick(L.label + ': 배선 복원 (코어 ' + pool.n + '개)');
-      const res = await pool.run(nCh, k => ({ cmd: 'trace', fillPoly: !!cfg.fillPoly, tasks: traces.slice(k * CH, (k + 1) * CH).map(s => ({ id: s.id, P: packPts(s.pts), nb: nbOf(s).map(o => packPts(o.pts)) })) }), (d, n) => { tick(L.label + ': 배선 복원 ' + Math.min(traces.length, d * CH) + '/' + traces.length + ' (코어 ' + pool.n + '개)'); });
+      const res = await pool.run(nCh, k => ({ cmd: 'trace', fillPoly: !!cfg.fillPoly, tasks: traces.slice(k * CH, (k + 1) * CH).map(s => ({ id: s.id, P: packPts(s.pts), pc: !!(s.cuts && s.cuts.length), nb: nbOf(s).map(o => packPts(o.pts)) })) }), (d, n) => { tick(L.label + ': 배선 복원 ' + Math.min(traces.length, d * CH) + '/' + traces.length + ' (코어 ' + pool.n + '개)'); });
       for (const part of res) for (const r of part) applyTrace(byId.get(r.id), r);
       par = true; times.cores = pool.n;
     } catch (e) { if (typeof console !== 'undefined') console.warn('여러 코어 배선 복원 실패, 한 코어로 다시 합니다:', e); for (const s of traces) { s.strokes = s.fills = s.narrow = null; if (s.fallback) { s.role = 'trace'; s.fallback = false; s.why = ''; } } for (let i = W.length - 1; i >= 0; i--) if (W[i].type === 'fallback' && /^영역으로 대체/.test(W[i].msg)) W.splice(i, 1); }
   }
   if (!par) for (const s of traces) {
     if (++cnt % 20 === 0) await tick(L.label + ': 배선 복원 ' + cnt + '/' + traces.length);
+    noteBig('배선 복원', s, L.label);
     applyTrace(s, traceCore(s, nbOf(s), cfg.fillPoly));
   }
   times.trace = Date.now() - T1;
@@ -2087,7 +2149,7 @@ async function convertLayer(L, cfg, tick, pool) {
       } catch (e) { if (typeof console !== 'undefined') console.warn('여러 코어 형상 비교 실패, 한 코어로 다시 합니다:', e); }
     }
     for (const s of act) {
-      if (!parC) { if (++cnt % 50 === 0) await tick(L.label + ': 형상 비교 ' + cnt + '/' + act.length); s.diff = compareOne(s, grid, pg, tcap, margin, cfg.grid, atomL); }
+      if (!parC) { if (++cnt % 50 === 0) await tick(L.label + ': 형상 비교 ' + cnt + '/' + act.length); noteBig('형상 비교', s, L.label); s.diff = compareOne(s, grid, pg, tcap, margin, cfg.grid, atomL); }
       const c = s.diff;
       if (c.maxDev > worst) worst = c.maxDev;
       if (c.maxDev > cfg.thr) { nBad++; bad.push(s); }
@@ -2168,10 +2230,12 @@ async function convertOutline(L, cfg, tick) {
 // prev: 직전 결과. 그 층에 영향을 주는 입력(레이어 지정, 옵션, 원점·반전, 눌러서 바꾼 것)이 같으면 그 층 결과를 그대로 쓴다.
 const ID_SPAN = 50000000; // 토막·떼어 낸 패드의 번호는 출력 대상마다 따로 매긴다(다른 층을 다시 변환해도 번호가 바뀌지 않게)
 async function convertAll(base, cfg, prog, prev, pool) {
+  if (base.giant) cfg = Object.assign({}, cfg, { overrides: Object.assign({}, base.giant.force, cfg.overrides) }); // 칸 단위 변환: 자르지 못한 큰 도형은 영역으로
   let last = Date.now();
   const tick = async msg => { if (prog && Date.now() - last > 120) { await prog(msg); last = Date.now(); } };
   const gb = [Infinity, Infinity, -Infinity, -Infinity];
   for (const s of base.shapes.concat((base.paths || []).filter(q => isOutT(cfg.layers[q.layer])))) if (tgRule(cfg.layers[s.layer])) { gb[0] = Math.min(gb[0], s.bbox[0]); gb[1] = Math.min(gb[1], s.bbox[1]); gb[2] = Math.max(gb[2], s.bbox[2]); gb[3] = Math.max(gb[3], s.bbox[3]); }
+  if (base.giant) for (let k = 0; k < 4; k++) gb[k] = base.giant.gbFull[k]; // 원점·전체 크기는 줄이기 전 도면 기준
   const ox = cfg.origin === 'll' && isFinite(gb[0]) ? gb[0] : 0, oy = cfg.origin === 'll' && isFinite(gb[1]) ? gb[1] : 0, out = [];
   const nBase = base.shapes.length;
   // 층 종류마다 결과에 영향을 주는 옵션만 본다(외형 선폭을 바꿔도 동박은 다시 변환하지 않도록)
@@ -2213,10 +2277,13 @@ async function convertAll(base, cfg, prog, prev, pool) {
     for (const s of src) {
       if (++nDone % 500 === 0) await tick(L.label + ': 패드 떼어내기·토막 내기 ' + nDone + '/' + src.length);
       const w = workShape(s, ox, oy, mir); if (!w) continue;
+      noteBig('패드 떼어내기·토막 내기', w, L.label);
       let ws = [w], pads = [];
       if (w.glyph) { L.shapes.push(w); continue; }
       if (cu && cfg.padCut !== false) { const r = extractPads(w, cfg.ratio || 4); if (r.pads.length) { ws = r.shapes; pads = r.pads; } }
-      const all = []; for (const q of ws) for (const z of splitShape(q, SPLIT_N)) all.push(z);
+      // 토막 내기는 배선 복원을 위한 것: 면 규칙 층과 영역으로 정해진 도형은 나누지 않는다(나누면 자른 자리에 걸친 안쪽 도형이 부모를 잃어 빈 곳·동박이 뒤바뀐다)
+      const noSplit = !cu || (cfg.overrides && cfg.overrides[s.id] === 'region');
+      const all = []; for (const q of ws) if (noSplit) all.push(q); else for (const z of splitShape(q, SPLIT_N)) all.push(z);
       if (all.length === 1) { L.shapes.push(w); continue; }
       if (all.length > ws.length) L.split = (L.split || 0) + 1;
       for (const q of all) { q.id = nid++; q.partOf = s.id; L.shapes.push(q); if (pads.indexOf(q) >= 0) { q.padCut = true; L.warnings.push({ type: 'padcut', target: tg, id: q.id, msg: '배선과 한 외곽선이던 사각 패드를 떼어 플래시로 냄', bbox: q.bbox }); } }
@@ -2225,7 +2292,323 @@ async function convertAll(base, cfg, prog, prev, pool) {
     await convertLayer(L, cfg, tick, pool);
     out.push(L);
   }
-  return { layers: out, bbox: isFinite(gb[0]) ? [gb[0] - ox, gb[1] - oy, gb[2] - ox, gb[3] - oy] : null, offset: [ox, oy], base };
+  const RR = { layers: out, bbox: isFinite(gb[0]) ? [gb[0] - ox, gb[1] - oy, gb[2] - ox, gb[3] - oy] : null, offset: [ox, oy], base };
+  if (base.giant) giantPost(RR, cfg);
+  return RR;
+}
+
+/* ================================================================
+ * 8-2. 칸 단위 변환(큰 도면)
+ *   블록 배열처럼 같은 칸이 수만 번 반복되는 도면은 전부 펼쳐 변환하면 메모리가 모자란다.
+ *   칸마다 "자기와 둘레 2칸의 내용" 지문을 만들어 지문이 같은 칸끼리 한 종류로 묶고,
+ *   종류마다 대표 칸 하나(와 그 둘레)만 남긴 작은 도면을 만든다. 변환은 이 작은 도면으로 하고,
+ *   ODB++를 쓸 때 대표 칸의 결과를 그 종류의 모든 칸 자리에 스텝으로 반복 배치한다.
+ * ================================================================ */
+const GIANT_R = 2;            // 지문에 넣는 둘레 칸 수(패드·배선 판정과 맞닿음은 이 범위 안에서 정해진다)
+function odbCellOrigin(vals, q, mn) { // 칸 경계를 값(요소 중심)이 가장 드문 자리에 둔다. buildOdb1의 반복 칸 자동과 같은 방식
+  const NB = 64, h = new Int32Array(NB);
+  for (let i = 0; i < vals.length; i++) { const r = (vals[i] - q.at) / q.p, f = r - Math.floor(r); h[Math.min(NB - 1, Math.floor(f * NB))]++; }
+  let lo = Infinity; for (const v of h) if (v < lo) lo = v;
+  let best = 0, bl = -1; for (let i = 0; i < NB; i++) { if (h[i] !== lo) continue; let l = 1; while (l < NB && h[(i + l) % NB] === lo) l++; if (l > bl) { bl = l; best = i; } i += l - 1; }
+  const g = Math.round((q.at + ((best + bl / 2) % NB) / NB * q.p) * 1000) / 1000;
+  return g - (Math.ceil((g - mn) / q.p) + 1) * q.p;
+}
+function planCells(base, cfg) {
+  const fail = why => ({ fail: why });
+  const S = base.shapes, N = S.length, tgNo = new Map(), tgOf = s => cfg.layers[s.layer];
+  const gbF = [Infinity, Infinity, -Infinity, -Infinity], grow = b => { if (b[0] < gbF[0]) gbF[0] = b[0]; if (b[1] < gbF[1]) gbF[1] = b[1]; if (b[2] > gbF[2]) gbF[2] = b[2]; if (b[3] > gbF[3]) gbF[3] = b[3]; };
+  // 0. 출력하는 층의 도형을 나눈다: 선 규칙 층은 통째로 남기고(전역), 동박·면 규칙 층이 칸 후보
+  const kind = new Int8Array(N); // 0 = 출력 안 함, 1 = 칸 후보(작은 것), 2 = 큰 것, 3 = 전역
+  let nCand = 0;
+  for (let i = 0; i < N; i++) { const s = S[i], t = tgOf(s), r = tgRule(t); if (!r || (s.glyph && cfg.textOn === false)) continue; grow(s.bbox); if (!tgNo.has(t)) tgNo.set(t, tgNo.size + 1); if (r === 'outline') kind[i] = 3; else { kind[i] = 1; nCand++; } }
+  for (const q of (base.paths || [])) if (isOutT(cfg.layers[q.layer])) grow(q.bbox);
+  if (nCand < 1000) return fail('도형이 적음');
+  // 1. 반복 간격: 작은 도형 중심의 x·y 값에서 찾는다
+  const xs = new Float64Array(nCand), ys = new Float64Array(nCand); let m = 0;
+  for (let i = 0; i < N; i++) if (kind[i] === 1) { const b = S[i].bbox; if (b[2] - b[0] <= 30 && b[3] - b[1] <= 30) { xs[m] = (b[0] + b[2]) / 2; ys[m] = (b[1] + b[3]) / 2; m++; } }
+  const qx = odbPitch(xs.subarray(0, m)), qy = odbPitch(ys.subarray(0, m));
+  if (!qx.p || !qy.p) return fail('도형 간격에서 반복 피치를 찾지 못함(가로 ' + (qx.p ? qx.p.toFixed(4) : '못 찾음') + ', 세로 ' + (qy.p ? qy.p.toFixed(4) : '못 찾음') + ')');
+  const px = qx.p, py = qy.p, gx = odbCellOrigin(xs.subarray(0, m), qx, gbF[0]), gy = odbCellOrigin(ys.subarray(0, m), qy, gbF[1]);
+  const nx = Math.ceil((gbF[2] - gx) / px) + 3, ny = Math.ceil((gbF[3] - gy) / py) + 3, nC = nx * ny;
+  if (nC > 3e7) return fail('칸이 너무 많음');
+  const cellAt = (x, y, dx, dy) => { const i = Math.floor((x - gx - (dx || 0)) / px), j = Math.floor((y - gy - (dy || 0)) / py); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : i + j * nx; };
+  // 2. 큰 도형(칸보다 큰 것)을 가려낸다
+  const ci = new Int32Array(N).fill(-1), bigs = [];
+  for (let i = 0; i < N; i++) if (kind[i] === 1) { const b = S[i].bbox; if (b[2] - b[0] > px * (1 + 1e-6) || b[3] - b[1] > py * (1 + 1e-6)) { kind[i] = 2; bigs.push(i); } else ci[i] = cellAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); }
+  // 칸 → 작은 도형 목록(CSR)
+  let cStart, cItem;
+  const buildCsr = extra => {
+    const cnt = new Int32Array(nC + 1);
+    for (let i = 0; i < N; i++) if (ci[i] >= 0) cnt[ci[i] + 1]++;
+    if (extra) for (const c of extra) cnt[c + 1]++;
+    for (let c = 0; c < nC; c++) cnt[c + 1] += cnt[c];
+    const it = new Int32Array(cnt[nC]), pos = cnt.slice(0, nC);
+    for (let i = 0; i < N; i++) if (ci[i] >= 0) it[pos[ci[i]]++] = i;
+    if (extra) for (let k = 0; k < extra.length; k++) it[pos[extra[k]]++] = N + k;
+    cStart = cnt; cItem = it;
+  };
+  buildCsr(null);
+  // 3. 큰 도형: 안에 다른 도형이 있으면(면) 통째로 남기고, 없으면(긴 배선·레일) 칸 경계에서 자른다
+  const globals = [], force = {}, notes = [], pieces = [], pcCell = [];
+  const cuttable = [];
+  // 큰 도형 안에 든 큰 도형(틀 모양의 안쪽 외곽선 등): 둘 다 자르지 않고 통째로 남긴다(자르면 안쪽이 빈 곳이 되지 못하고 채워진다)
+  const held = new Uint8Array(N), holder = new Uint8Array(N);
+  if (bigs.length <= 30000) { const ord = bigs.slice().sort((a, b) => S[a].bbox[0] - S[b].bbox[0]);
+    for (let u = 0; u < ord.length; u++) { const A = S[ord[u]], ab = A.bbox, tA = tgOf(A); let f = null;
+      for (let v = u + 1; v < ord.length; v++) { const Bs = S[ord[v]], b = Bs.bbox; if (b[0] > ab[2]) break; if (b[2] > ab[2] || b[1] < ab[1] || b[3] > ab[3] || tgOf(Bs) !== tA) continue; f = f || A.flat; const q = Bs.pts[0], r = Bs.pts[1] || q; if (pip(f, (q.x + r.x) / 2, (q.y + r.y) / 2) || pip(f, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)) { held[ord[v]] = 1; holder[ord[u]] = 1; } } } }
+  for (const bi of bigs) {
+    const B = S[bi], bb = B.bbox, f = B.flat, kids = [];
+    const i0 = Math.max(0, Math.floor((bb[0] - gx) / px)), i1 = Math.min(nx - 1, Math.floor((bb[2] - gx) / px)), j0 = Math.max(0, Math.floor((bb[1] - gy) / py)), j1 = Math.min(ny - 1, Math.floor((bb[3] - gy) / py));
+    const tB = tgOf(B);
+    for (let j = j0; j <= j1 && kids.length <= 50000; j++) for (let i = i0; i <= i1 && kids.length <= 50000; i++) { const c = i + j * nx; for (let k = cStart[c]; k < cStart[c + 1]; k++) { const s = S[cItem[k]]; if (tgOf(s) !== tB) continue; const b = s.bbox, x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; if (x > bb[0] && x < bb[2] && y > bb[1] && y < bb[3] && pip(f, x, y)) kids.push(cItem[k]); } }
+    if (kids.length > 50000) return fail('칸보다 큰 면 안에 도형이 너무 많음(' + B.layer + ')');
+    if (kids.length || held[bi] || holder[bi]) { kind[bi] = 3; if (kids.length) force[bi] = 'region'; for (const k of kids) { kind[k] = 3; ci[k] = -1; } }
+    else cuttable.push(bi);
+  }
+  // 자를 자리: 칸 경계에서 조금 옮긴 곳(큰 도형의 꼭짓점·호를 지나지 않는 위상)
+  const pickDelta = (ax, g, p) => {
+    const ph = [], arcs = [];
+    for (const bi of cuttable) { const P = S[bi].pts, n = P.length; for (let i = 0; i < n && ph.length < 400000; i++) { const a = P[i], q = P[(i + 1) % n], u = ax ? a.y : a.x; ph.push(((u - g) % p + p) % p); if (a.b) { const A = arcOf(a.x, a.y, q.x, q.y, a.b), c = ax ? A.cy : A.cx; let mn = Infinity, mx = -Infinity; for (let k = 0; k <= 16; k++) { const t = A.a1 + A.sweep * k / 16, v = c + A.r * (ax ? Math.sin(t) : Math.cos(t)); if (v < mn) mn = v; if (v > mx) mx = v; } arcs.push([mn - 1e-4, mx + 1e-4]); } } }
+    let best = 0, bd = -1;
+    for (let k = 0; k < 199; k++) { const d = k / 199 * p; let md = Infinity; for (const v of ph) { let e = Math.abs(v - d); if (e > p / 2) e = p - e; if (e < md) { md = e; if (md <= bd) break; } }
+      if (md > bd) { let bad = false; for (const a of arcs) { const w = a[1] - a[0]; if (w >= p) { bad = true; break; } const r = ((d - (a[0] - g)) % p + p) % p; if (r <= w) { bad = true; break; } } if (!bad) { bd = md; best = d; } } }
+    return best;
+  };
+  const dx = cuttable.length ? pickDelta(0, gx, px) : 0, dy = cuttable.length ? pickDelta(1, gy, py) : 0;
+  let nUncut = 0;
+  for (const bi of cuttable) {
+    const B = S[bi]; let parts = [B], ok = true;
+    for (const ax of [0, 1]) {
+      const g = (ax ? gy + dy : gx + dx), p = ax ? py : px, lo = B.bbox[ax ? 1 : 0], hi = B.bbox[ax ? 3 : 2];
+      for (let k = Math.ceil((lo - g) / p); ok && g + k * p < hi - 1e-6; k++) {
+        const c = g + k * p; if (c <= lo + 1e-6) continue;
+        const nxt = [];
+        for (const q of parts) { const b = q.bbox; if (b[ax ? 1 : 0] < c - 1e-7 && b[ax ? 3 : 2] > c + 1e-7) { const r = cutAt(q, ax, c); if (!r) { ok = false; break; } for (const z of r) nxt.push(z); } else nxt.push(q); }
+        if (ok) parts = nxt;
+      }
+      if (!ok) break;
+    }
+    if (!ok || parts.length < 2) { kind[bi] = 3; force[bi] = 'region'; nUncut++; continue; }
+    for (const q of parts) { const b = q.bbox, c = cellAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, dx, dy); if (c < 0) { ok = false; break; } q.layer = B.layer; if (q.cuts) q.cuts = q.cuts.filter(h => Math.max(h[0][0], h[1][0]) >= b[0] - 1e-6 && Math.min(h[0][0], h[1][0]) <= b[2] + 1e-6 && Math.max(h[0][1], h[1][1]) >= b[1] - 1e-6 && Math.min(h[0][1], h[1][1]) <= b[3] + 1e-6); /* 자른 자리는 이 조각에 닿는 것만(멀리 있는 것까지 물려받으면 칸마다 지문이 달라진다) */ pieces.push(q); pcCell.push(c); }
+  }
+  if (nUncut) notes.push('칸보다 큰 도형 ' + nUncut + '개는 칸 경계에서 자를 수 없어 외곽선 그대로 영역으로 냄');
+  // 4. 칸 경계에 걸친 도형 안에 든 도형은 그 도형의 칸으로 옮긴다(빈 곳·섬의 그리는 순서가 한 스텝 안에서 지켜지도록)
+  {
+    const str = [];
+    for (let i = 0; i < N; i++) if (ci[i] >= 0) { const b = S[i].bbox, c = ci[i], x0 = gx + (c % nx) * px, y0 = gy + Math.floor(c / nx) * py; if ((b[0] < x0 || b[2] > x0 + px || b[1] < y0 || b[3] > y0 + py) && (b[2] - b[0]) * (b[3] - b[1]) > 1e-6) str.push(i); }
+    str.sort((a, b) => Math.abs(S[b].area) - Math.abs(S[a].area));
+    let moved = 0;
+    for (const a of str.slice(0, 2000000)) {
+      const A = S[a], bb = A.bbox, tA = tgOf(A); let f = null;
+      const i0 = Math.max(0, Math.floor((bb[0] - gx) / px)), i1 = Math.min(nx - 1, Math.floor((bb[2] - gx) / px)), j0 = Math.max(0, Math.floor((bb[1] - gy) / py)), j1 = Math.min(ny - 1, Math.floor((bb[3] - gy) / py));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = i + j * nx; if (c === ci[a]) continue; for (let k = cStart[c]; k < cStart[c + 1]; k++) { const o = cItem[k]; if (o >= N || ci[o] !== c) continue; const s = S[o], b = s.bbox; if (b[0] < bb[0] || b[2] > bb[2] || b[1] < bb[1] || b[3] > bb[3] || tgOf(s) !== tA) continue; f = f || A.flat; if (pip(f, s.pts[0].x, s.pts[0].y) && pip(f, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)) { ci[o] = ci[a]; moved++; } } }
+    }
+    buildCsr(pcCell);
+  }
+  const getS = o => o < N ? S[o] : pieces[o - N];
+  // 5. 칸 지문: 칸에 든 도형의 모양(칸 원점 기준 좌표) + 전역 도형이 그 칸을 지나는 부분
+  const mix = (st, v) => { v |= 0; st[0] = Math.imul(st[0] ^ v, 16777619) >>> 0; let b = (Math.imul(st[1], 31) + v + 0x9e3779b9) | 0; st[1] = ((b << 13) | (b >>> 19)) ^ st[0]; };
+  const hA = new Uint32Array(nC), hB = new Uint32Array(nC), has = new Uint8Array(nC);
+  const st = [0, 0], sig = [];
+  for (let c = 0; c < nC; c++) {
+    const a = cStart[c], e = cStart[c + 1]; if (a === e) continue;
+    const x0 = gx + (c % nx) * px, y0 = gy + Math.floor(c / nx) * py; sig.length = 0;
+    for (let k = a; k < e; k++) { const s = getS(cItem[k]); st[0] = 2166136261 ^ tgNo.get(tgOf(s)); st[1] = 0x9747b28c; for (const p of s.pts) { mix(st, Math.round((p.x - x0) * 1e6)); mix(st, Math.round((p.y - y0) * 1e6)); mix(st, Math.round((p.b || 0) * 1e7)); } if (s.ell) { mix(st, Math.round(s.ell.rx * 1e6)); mix(st, Math.round(s.ell.ry * 1e6)); mix(st, Math.round(s.ell.rot * 1e7)); } if (s.glyph) mix(st, 77); if (s.cuts) mix(st, 131 + s.cuts.length); sig.push(st[0] * 2097152 + (st[1] >>> 11)); }
+    sig.sort((p, q) => p - q);
+    st[0] = 2166136261; st[1] = 0x9747b28c; for (const v of sig) { mix(st, Math.floor(v / 4294967296)); mix(st, v % 4294967296); }
+    hA[c] = st[0]; hB[c] = st[1] >>> 0; has[c] = 1;
+  }
+  // 전역 도형(동박·면 규칙 층의 것): 변이 지나는 칸마다 잘린 변의 좌표를, 넓은 면은 안에 든 칸마다 표시를 지문에 더한다
+  for (let i = 0; i < N; i++) {
+    if (kind[i] !== 3 || isOutT(tgOf(S[i]))) continue;
+    const G = S[i], f = G.flat, n = f.length, t = tgNo.get(tgOf(G)), bb = G.bbox;
+    for (let e = 0; e < n; e++) {
+      const p = f[e], q = f[(e + 1) % n], i0 = Math.max(0, Math.floor((Math.min(p[0], q[0]) - gx) / px)), i1 = Math.min(nx - 1, Math.floor((Math.max(p[0], q[0]) - gx) / px)), j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - gy) / py)), j1 = Math.min(ny - 1, Math.floor((Math.max(p[1], q[1]) - gy) / py));
+      for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
+        const x0 = gx + ii * px, y0 = gy + j * py; let t0 = 0, t1 = 1, ok = true; const ddx = q[0] - p[0], ddy = q[1] - p[1];
+        for (const [pp, qq] of [[-ddx, p[0] - x0], [ddx, x0 + px - p[0]], [-ddy, p[1] - y0], [ddy, y0 + py - p[1]]]) { if (Math.abs(pp) < 1e-12) { if (qq < 0) { ok = false; break; } } else { const r = qq / pp; if (pp < 0) { if (r > t1) { ok = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { ok = false; break; } if (r < t1) t1 = r; } } }
+        if (!ok || t1 - t0 < 1e-12) continue;
+        const c = ii + j * nx; st[0] = hA[c] ^ 0x5bd1e995; st[1] = hB[c];
+        mix(st, t); mix(st, Math.round((p[0] + ddx * t0 - x0) * 1e6)); mix(st, Math.round((p[1] + ddy * t0 - y0) * 1e6)); mix(st, Math.round((p[0] + ddx * t1 - x0) * 1e6)); mix(st, Math.round((p[1] + ddy * t1 - y0) * 1e6));
+        hA[c] = st[0]; hB[c] = st[1] >>> 0;
+      }
+    }
+    if (bb[2] - bb[0] > px || bb[3] - bb[1] > py) { const i0 = Math.max(0, Math.floor((bb[0] - gx) / px)), i1 = Math.min(nx - 1, Math.floor((bb[2] - gx) / px)), j0 = Math.max(0, Math.floor((bb[1] - gy) / py)), j1 = Math.min(ny - 1, Math.floor((bb[3] - gy) / py));
+      for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) if (pip(f, gx + (ii + 0.5) * px, gy + (j + 0.5) * py)) { const c = ii + j * nx; st[0] = hA[c]; st[1] = hB[c]; mix(st, 9001 + t); hA[c] = st[0]; hB[c] = st[1] >>> 0; } }
+  }
+  // 6. 둘레 2칸까지 합친 지문으로 칸의 종류를 정한다
+  const R = GIANT_R, classOf = new Map(), classes = [], cls = new Int32Array(nC).fill(-1);
+  let nCells = 0;
+  for (let c = 0; c < nC; c++) {
+    if (!has[c]) continue; nCells++;
+    const i = c % nx, j = Math.floor(c / nx); st[0] = 2166136261; st[1] = 0x9747b28c;
+    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) { mix(st, 0); mix(st, 0); } else { const o = ii + jj * nx; mix(st, hA[o]); mix(st, hB[o]); } }
+    const key = st[0] * 2097152 + (st[1] >>> 11); let k = classOf.get(key);
+    if (k === undefined) { k = classes.length; classOf.set(key, k); classes.push({ rep: c, n: 0 }); }
+    classes[k].n++; cls[c] = k;
+  }
+  for (const q of classes) { q.xs = new Float64Array(q.n); q.ys = new Float64Array(q.n); q.n = 0; }
+  for (let c = 0; c < nC; c++) { const k = cls[c]; if (k < 0) continue; const q = classes[k]; q.xs[q.n] = gx + (c % nx) * px; q.ys[q.n] = gy + Math.floor(c / nx) * py; q.n++; }
+  // 7. 남길 칸: 종류마다 대표 칸과 그 둘레, 그리고 대조용 표본 칸과 그 둘레
+  const need = new Uint8Array(nC), cenCell = new Int32Array(nC).fill(-1), chkCell = new Int32Array(nC).fill(-1), chkCells = [];
+  const around = c => { const i = c % nx, j = Math.floor(c / nx); for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) need[ii + jj * nx] = 1; } };
+  classes.forEach((q, k) => { cenCell[q.rep] = k; around(q.rep); });
+  { // 표본: 많이 반복되는 종류부터, 대표와 떨어진 칸을 골라 따로 변환해 대표의 결과와 견준다
+    const ord = classes.map((q, k) => k).filter(k => classes[k].n >= 3).sort((a, b) => classes[b].n - classes[a].n).slice(0, 16);
+    for (const k of ord) { const q = classes[k]; for (const fr of q.n >= 50 ? [0.5, 0.97] : [0.6]) { const t = Math.min(q.n - 1, Math.max(1, Math.floor(q.n * fr))), c = Math.round((q.xs[t] - gx) / px) + Math.round((q.ys[t] - gy) / py) * nx; if (cenCell[c] >= 0 || chkCell[c] >= 0) continue; chkCell[c] = chkCells.length; chkCells.push({ k, x: q.xs[t], y: q.ys[t] }); around(c); } }
+  }
+  // 8. 작은 도면을 만든다
+  const out = [], cen = [], chk = [], glob = [], forceR = {};
+  const put = (s, k, c, g) => { const id = out.length; out.push(Object.assign(new Shape(), s, { id })); cen.push(k); chk.push(c); glob.push(g); return id; };
+  for (let i = 0; i < N; i++) if (kind[i] === 3) { const id = put(S[i], -1, -1, 1); if (force[i]) forceR[id] = force[i]; }
+  for (let c = 0; c < nC; c++) if (need[c]) for (let k = cStart[c]; k < cStart[c + 1]; k++) put(getS(cItem[k]), cenCell[c], chkCell[c], 0);
+  const nAll = nCand + (out.length - cen.length), nRed = out.length;
+  if (nRed > nCand * 0.6) return fail('똑같이 반복되는 칸이 적어 줄어들지 않음(도형 ' + nCand + '개 중 ' + nRed + '개를 변환해야 함)');
+  let nGlob = 0; for (const g of glob) nGlob += g;
+  const G = { px, py, gx, gy, nShapes: nCand, nCells, nReduced: nRed, nGlobal: nGlob, nPieces: pieces.length, classes: classes.map(q => ({ n: q.n, xs: q.xs, ys: q.ys, rx: gx + (q.rep % nx) * px, ry: gy + Math.floor(q.rep / nx) * py })),
+    cen: Int32Array.from(cen), chk: Int32Array.from(chk), glob: Uint8Array.from(glob), chkCells, force: forceR, notes, gbFull: gbF };
+  G.mode = 'pitch';
+  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, lean: base.lean, nSkip: base.nSkip, keepKey: base.keepKey, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
+  return G;
+}
+// 칸 단위 변환 — 캐드 블록 기준: 도형이 직접 든 블록 삽입 하나를 칸 하나로 본다(ARRAYRECT 배열의 항목, 배열 안의 배열 포함).
+// 칸의 지문 = 자기 내용 + 둘레(칸 크기의 2배 여유) 안에 놓인 이웃 칸·블록 밖 도형. 지문이 같은 삽입끼리 한 종류.
+let GIANT_IN = 50000; // 넓은 면 안에 든 도형이 이보다 많으면 통째로 남기지 않는다
+function planBlocks(base, cfg) {
+  const fail = why => ({ fail: why });
+  const S = base.shapes, N = S.length, ino = base.inodes || [], nI = ino.length, tgNo = new Map(), tgOf = s => cfg.layers[s.layer];
+  if (!nI) return fail('블록 삽입이 없음');
+  const gbF = [Infinity, Infinity, -Infinity, -Infinity], grow = b => { if (b[0] < gbF[0]) gbF[0] = b[0]; if (b[1] < gbF[1]) gbF[1] = b[1]; if (b[2] > gbF[2]) gbF[2] = b[2]; if (b[3] > gbF[3]) gbF[3] = b[3]; };
+  // 0. 도형 나누기: 1 = 블록 삽입에 직접 든 것(칸), 3 = 통째로 남길 것(선 규칙 층, 블록 밖 도형)
+  const kind = new Int8Array(N), own = new Int32Array(N).fill(-1); let nCand = 0, nLoose = 0;
+  for (let i = 0; i < N; i++) { const s = S[i], t = tgOf(s), r = tgRule(t); if (!r || (s.glyph && cfg.textOn === false)) continue; grow(s.bbox); if (!tgNo.has(t)) tgNo.set(t, tgNo.size + 1);
+    if (r === 'outline') { kind[i] = 3; continue; } nCand++; if (s.ino >= 0 && s.ino < nI) { kind[i] = 1; own[i] = s.ino; } else { kind[i] = 3; nLoose++; } }
+  for (const q of (base.paths || [])) if (isOutT(cfg.layers[q.layer])) grow(q.bbox);
+  if (nCand < 1000) return fail('도형이 적음');
+  if (nLoose > Math.max(100000, nCand * 0.2)) return fail('블록 밖에 그린 도형이 많음(' + nLoose + '개)');
+  // 칸(삽입) → 도형 목록, 둘레 상자
+  const cnt = new Int32Array(nI + 1); for (let i = 0; i < N; i++) if (own[i] >= 0) cnt[own[i] + 1]++;
+  for (let c = 0; c < nI; c++) cnt[c + 1] += cnt[c];
+  const item = new Int32Array(cnt[nI]), pos = cnt.slice(0, nI); for (let i = 0; i < N; i++) if (own[i] >= 0) item[pos[own[i]]++] = i;
+  const cb = new Float64Array(nI * 4), cells = [];
+  for (let c = 0; c < nI; c++) { if (cnt[c] === cnt[c + 1]) continue; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let k = cnt[c]; k < cnt[c + 1]; k++) { const b = S[item[k]].bbox; if (b[0] < x0) x0 = b[0]; if (b[1] < y0) y0 = b[1]; if (b[2] > x1) x1 = b[2]; if (b[3] > y1) y1 = b[3]; } cb[4 * c] = x0; cb[4 * c + 1] = y0; cb[4 * c + 2] = x1; cb[4 * c + 3] = y1; cells.push(c); }
+  if (cells.length < 50) return fail('도형이 든 블록 삽입이 적음');
+  // 칸 크기의 가운뎃값 → 둘레 여유(패드·배선 판정과 맞닿음이 정해지는 범위)
+  const sz = Float64Array.from(cells, c => Math.max(cb[4 * c + 2] - cb[4 * c], cb[4 * c + 3] - cb[4 * c + 1])).sort(), med = Math.max(0.05, sz[sz.length >> 1]), M = GIANT_R * med;
+  const isBig = c => cb[4 * c + 2] - cb[4 * c] > 6 * med || cb[4 * c + 3] - cb[4 * c + 1] > 6 * med;
+  // 1. 도형·칸의 지문
+  const mix = (st, v) => { v |= 0; st[0] = Math.imul(st[0] ^ v, 16777619) >>> 0; let b = (Math.imul(st[1], 31) + v + 0x9e3779b9) | 0; st[1] = ((b << 13) | (b >>> 19)) ^ st[0]; };
+  const st = [0, 0], num = () => st[0] * 2097152 + (st[1] >>> 11);
+  const sigShape = (s, x0, y0) => { st[0] = 2166136261 ^ tgNo.get(tgOf(s)); st[1] = 0x9747b28c; for (const p of s.pts) { mix(st, Math.round((p.x - x0) * 1e6)); mix(st, Math.round((p.y - y0) * 1e6)); mix(st, Math.round((p.b || 0) * 1e7)); } if (s.ell) { mix(st, Math.round(s.ell.rx * 1e6)); mix(st, Math.round(s.ell.ry * 1e6)); mix(st, Math.round(s.ell.rot * 1e7)); } if (s.glyph) mix(st, 77); return num(); };
+  let cT0 = 0, cT1 = 1;
+  const clipT = (p, q) => { if (Math.abs(p) < 1e-12) return q >= 0; const r = q / p; if (p < 0) { if (r > cT1) return false; if (r > cT0) cT0 = r; } else { if (r < cT0) return false; if (r < cT1) cT1 = r; } return true; };
+  const sigClip = (s, x0, y0, w) => { // 창 밖으로 나가는 도형: 창 안에 든 변만(잘라서) 지문에 넣는다
+    st[0] = 2166136261 ^ tgNo.get(tgOf(s)); st[1] = 0x5bd1e995; let any = false;
+    const arc = s.hasArc, f = arc ? s.flat : s.pts, n = f.length;
+    for (let e = 0; e < n; e++) { const a = f[e], b = f[e + 1 < n ? e + 1 : 0], ax = arc ? a[0] : a.x, ay = arc ? a[1] : a.y, bx = arc ? b[0] : b.x, by = arc ? b[1] : b.y;
+      if ((ax < w[0] && bx < w[0]) || (ax > w[2] && bx > w[2]) || (ay < w[1] && by < w[1]) || (ay > w[3] && by > w[3])) continue;
+      const dx = bx - ax, dy = by - ay; cT0 = 0; cT1 = 1;
+      if (!clipT(-dx, ax - w[0]) || !clipT(dx, w[2] - ax) || !clipT(-dy, ay - w[1]) || !clipT(dy, w[3] - ay) || cT1 - cT0 < 1e-12) continue; any = true;
+      mix(st, Math.round((ax + dx * cT0 - x0) * 1e6)); mix(st, Math.round((ay + dy * cT0 - y0) * 1e6)); mix(st, Math.round((ax + dx * cT1 - x0) * 1e6)); mix(st, Math.round((ay + dy * cT1 - y0) * 1e6)); }
+    if (!any) { if (!pip(s.flat, (w[0] + w[2]) / 2, (w[1] + w[3]) / 2)) return 0; mix(st, 9001); } // 변이 지나지 않으면 창이 도형 안에 들었는지만
+    return num();
+  };
+  const oA = new Float64Array(nI), tmp = [];
+  for (const c of cells) { tmp.length = 0; const x0 = ino[c].x, y0 = ino[c].y; for (let k = cnt[c]; k < cnt[c + 1]; k++) tmp.push(sigShape(S[item[k]], x0, y0)); tmp.sort((a, b) => a - b); st[0] = 2166136261; st[1] = 0x9747b28c; for (const v of tmp) { mix(st, Math.floor(v / 4294967296)); mix(st, v % 4294967296); } oA[c] = num(); }
+  // 2. 색인: 작은 칸은 칸 단위로, 큰 칸(한 줄 블록의 레일 등)의 도형과 블록 밖 도형은 도형 단위로
+  const cs = Math.max(4 * med, 1), cg = new Map(), free = new Grid(cs), bigSet = new Uint8Array(nI);
+  for (const c of cells) { if (isBig(c)) { bigSet[c] = 1; for (let k = cnt[c]; k < cnt[c + 1]; k++) free.add(S[item[k]].bbox, S[item[k]]); continue; } const i0 = Math.floor(cb[4 * c] / cs), i1 = Math.floor(cb[4 * c + 2] / cs), j0 = Math.floor(cb[4 * c + 1] / cs), j1 = Math.floor(cb[4 * c + 3] / cs); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + ',' + j; let a = cg.get(k); if (!a) cg.set(k, a = []); a.push(c); } }
+  for (let i = 0; i < N; i++) if (kind[i] === 3 && !isOutT(tgOf(S[i]))) free.add(S[i].bbox, S[i]);
+  const seen = new Int32Array(nI).fill(-1); let stamp = 0;
+  const near = (w, self) => { const o = []; stamp++; const i0 = Math.floor(w[0] / cs), i1 = Math.floor(w[2] / cs), j0 = Math.floor(w[1] / cs), j1 = Math.floor(w[3] / cs); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = cg.get(i + ',' + j); if (a) for (const c of a) { if (c === self || seen[c] === stamp) continue; seen[c] = stamp; if (cb[4 * c] <= w[2] && cb[4 * c + 2] >= w[0] && cb[4 * c + 1] <= w[3] && cb[4 * c + 3] >= w[1]) o.push(c); } } return o; };
+  // 넓은 면(블록 밖 또는 큰 칸의 도형) 안에 든 작은 칸: 그리는 순서(빈 곳) 때문에 통째로 남긴다
+  const globCell = new Uint8Array(nI), force = {}; let nIn = 0, deep = false;
+  // 안에 든 것이 GIANT_IN을 넘으면 남기지 않고 칸으로 묶는다(deep): 그리는 순서는 ODB++를 쓸 때 면의 빈 곳을 구멍 윤곽으로 적어 지킨다
+  for (const big of [...free.big, ...new Set([...free.m.values()].flat())]) { const b = big.bbox; if ((b[2] - b[0]) < 3 * med || (b[3] - b[1]) < 3 * med) continue; let f = null, hit = false;
+    for (const c of near(b, -1)) { const x = (cb[4 * c] + cb[4 * c + 2]) / 2, y = (cb[4 * c + 1] + cb[4 * c + 3]) / 2; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; f = f || big.flat; if (pip(f, x, y)) { let same = false; for (let k = cnt[c]; k < cnt[c + 1]; k++) if (tgOf(S[item[k]]) === tgOf(big)) { same = true; break; } if (same && !globCell[c]) { if (!deep) { globCell[c] = 1; nIn += cnt[c + 1] - cnt[c]; } hit = true; } } }
+    if (hit && big.id != null) force[big.id] = 'region'; if (nIn > GIANT_IN) { deep = true; globCell.fill(0); nIn = 0; } }
+  // 3. 둘레까지 합친 지문 → 종류
+  const classOf = new Map(), classes = [], cls = new Int32Array(nI).fill(-1), sig = [];
+  const winOf = c => [cb[4 * c] - M, cb[4 * c + 1] - M, cb[4 * c + 2] + M, cb[4 * c + 3] + M];
+  for (const c of cells) {
+    if (globCell[c]) continue;
+    const w = winOf(c), x0 = ino[c].x, y0 = ino[c].y; sig.length = 0;
+    for (const o of near(w, c)) { // 큰 칸(줄 단위 블록의 레일 등)도 둘레의 작은 칸을 모두 본다
+      if (cb[4 * o] >= w[0] && cb[4 * o + 2] <= w[2] && cb[4 * o + 1] >= w[1] && cb[4 * o + 3] <= w[3]) { st[0] = 2166136261; st[1] = 0x9747b28c; mix(st, Math.floor(oA[o] / 4294967296)); mix(st, oA[o] % 4294967296); mix(st, Math.round((ino[o].x - x0) * 1e6)); mix(st, Math.round((ino[o].y - y0) * 1e6)); mix(st, globCell[o] ? 7 : 3); sig.push(num()); }
+      else for (let k = cnt[o]; k < cnt[o + 1]; k++) { const s = S[item[k]], b = s.bbox; if (b[0] > w[2] || b[2] < w[0] || b[1] > w[3] || b[3] < w[1]) continue; const v = b[0] >= w[0] && b[2] <= w[2] && b[1] >= w[1] && b[3] <= w[3] ? sigShape(s, x0, y0) : sigClip(s, x0, y0, w); if (v) sig.push(v); }
+    }
+    for (const s of free.query(w)) { if (own[s.id] === c) continue; const b = s.bbox, v = b[0] >= w[0] && b[2] <= w[2] && b[1] >= w[1] && b[3] <= w[3] ? sigShape(s, x0, y0) : sigClip(s, x0, y0, w); if (v) sig.push(v); }
+    sig.sort((a, b) => a - b); st[0] = 2166136261; st[1] = 0x9747b28c; mix(st, Math.floor(oA[c] / 4294967296)); mix(st, oA[c] % 4294967296); for (const v of sig) { mix(st, Math.floor(v / 4294967296)); mix(st, v % 4294967296); }
+    const key = num(); let k = classOf.get(key);
+    if (k === undefined) { k = classes.length; classOf.set(key, k); classes.push({ rep: c, n: 0, name: ino[c].name }); }
+    classes[k].n++; cls[c] = k;
+  }
+  if (!classes.length) return fail('반복되는 블록이 없음');
+  for (const q of classes) { q.xs = new Float64Array(q.n); q.ys = new Float64Array(q.n); q.n = 0; }
+  for (const c of cells) { const k = cls[c]; if (k < 0) continue; const q = classes[k]; q.xs[q.n] = ino[c].x; q.ys[q.n] = ino[c].y; q.n++; }
+  // 4. 남길 칸: 종류마다 대표와 그 둘레에 걸친 칸, 대조용 표본과 그 둘레
+  const need = new Uint8Array(nI), cenCell = new Int32Array(nI).fill(-1), chkCell = new Int32Array(nI).fill(-1), chkCells = [], needFree = new Set();
+  // 큰 칸(패널 전체에 흩어진 블록, 줄 단위 블록)과 블록 밖 도형은 칸의 둘레 상자가 아니라 도형 하나하나의 둘레만 본다
+  // (둘레 상자로 보면 패널 전체를 덮는 블록 하나 때문에 모든 칸이 남는다). 블록 밖 도형도 맞닿은 칸이 있어야 판정·끝 처리가 온전하다.
+  const aroundBox = w => { for (const o of near(w, -1)) need[o] = 1; for (const t of free.query(w)) if (own[t.id] >= 0) need[own[t.id]] = 1; };
+  const aroundShape = s => { const b = s.bbox;
+    if (b[2] - b[0] <= 6 * med || b[3] - b[1] <= 6 * med) { aroundBox([b[0] - M, b[1] - M, b[2] + M, b[3] + M]); return; }
+    // 가로세로 모두 큰 도형(패널을 ㄱ·ㄷ자로 도는 선, 테두리 등): 둘레 상자가 아니라 변을 따라가며 그 가까이의 칸만 남긴다
+    const f = s.flat, n = f.length, seenK = new Set();
+    for (let e = 0; e < n; e++) { const a = f[e], q = f[e + 1 < n ? e + 1 : 0], L = hyp(q[0] - a[0], q[1] - a[1]), m = Math.max(1, Math.ceil(L / cs));
+      for (let i = 0; i <= m; i++) { const x = a[0] + (q[0] - a[0]) * i / m, y = a[1] + (q[1] - a[1]) * i / m, k = Math.floor(x / cs) + ',' + Math.floor(y / cs); if (seenK.has(k)) continue; seenK.add(k); aroundBox([x - cs - M, y - cs - M, x + cs + M, y + cs + M]); } } };
+  const around = c => { need[c] = 1; if (bigSet[c]) { for (let k = cnt[c]; k < cnt[c + 1]; k++) aroundShape(S[item[k]]); return; } const w = winOf(c); for (const o of near(w, c)) need[o] = 1; for (const s of free.query(w)) { if (own[s.id] >= 0) need[own[s.id]] = 1; } };
+  for (let i = 0; i < N; i++) if (kind[i] === 3 && !isOutT(tgOf(S[i]))) aroundShape(S[i]);
+  let nNeedLoose = 0; for (const c of cells) if (need[c]) nNeedLoose++;
+  classes.forEach((q, k) => { cenCell[q.rep] = k; around(q.rep); });
+  { const byPos = new Map(); for (const c of cells) if (cls[c] >= 0) { let a = byPos.get(cls[c]); if (!a) byPos.set(cls[c], a = []); if (a.length < 4000) a.push(c); }
+    const ord = classes.map((q, k) => k).filter(k => classes[k].n >= 3).sort((a, b) => classes[b].n - classes[a].n).slice(0, 16);
+    for (const k of ord) { const a = byPos.get(k); for (const fr of a.length >= 50 ? [0.5, 0.97] : [0.6]) { const c = a[Math.min(a.length - 1, Math.max(1, Math.floor(a.length * fr)))]; if (cenCell[c] >= 0 || chkCell[c] >= 0) continue; chkCell[c] = chkCells.length; chkCells.push({ k, x: ino[c].x, y: ino[c].y }); around(c); } } }
+  // 5. 작은 도면
+  const out = [], cen = [], chk = [], glob = [], forceR = {};
+  const put = (s, k, c, g) => { const id = out.length; out.push(Object.assign(new Shape(), s, { id })); cen.push(k); chk.push(c); glob.push(g); return id; };
+  for (let i = 0; i < N; i++) if (kind[i] === 3) { const id = put(S[i], -1, -1, 1); if (force[i]) forceR[id] = force[i]; }
+  for (const c of cells) { if (globCell[c]) { for (let k = cnt[c]; k < cnt[c + 1]; k++) put(S[item[k]], -1, -1, 1); continue; } if (!need[c]) continue; for (let k = cnt[c]; k < cnt[c + 1]; k++) { const id = put(S[item[k]], cenCell[c], chkCell[c], 0); if (force[item[k]]) forceR[id] = force[item[k]]; } }
+  const nRed = out.length; let nGlob = 0; for (const g of glob) nGlob += g;
+  if (nRed > nCand * 0.6) { let nNeed = 0, nBig = 0, nGl = 0; for (const c of cells) { if (need[c]) nNeed++; if (bigSet[c]) nBig++; if (globCell[c]) nGl++; }
+    const top = classes.slice().sort((a, b) => b.n - a.n).slice(0, 4).map(q => q.name + '×' + q.n).join(', ');
+    return fail('똑같이 반복되는 블록이 적어 줄어들지 않음(도형 ' + nCand + '개 중 ' + nRed + '개를 변환해야 함 · 진단: 도형이 든 삽입 ' + cells.length + '개, 종류 ' + classes.length + '개[' + top + '], 남는 삽입 ' + nNeed + '개 중 블록 밖 도형 둘레 ' + nNeedLoose + '개, 큰 블록 ' + nBig + '개, 넓은 면 안 ' + nGl + '개, 블록 밖 도형 ' + nLoose + '개, 칸 크기 ' + med.toFixed(3) + ')'); }
+  const names = new Map(); for (const q of classes) names.set(q.name, (names.get(q.name) || 0) + q.n);
+  const G = { mode: 'block', unit: med, margin: M, nShapes: nCand, nCells: cells.length, nReduced: nRed, nGlobal: nGlob, nPieces: 0, classes: classes.map(q => ({ n: q.n, xs: q.xs, ys: q.ys, rx: ino[q.rep].x, ry: ino[q.rep].y, name: q.name })),
+    blocks: [...names].sort((a, b) => b[1] - a[1]).slice(0, 6), cen: Int32Array.from(cen), chk: Int32Array.from(chk), glob: Uint8Array.from(glob), chkCells, force: forceR, notes: [], gbFull: gbF, deep };
+  G.base = { shapes: out, ignored: base.ignored, notes: base.notes, layerCount: base.layerCount, scale: base.scale, unitText: base.unitText, ver: base.ver, insts: [], instStat: null, blockDiag: base.blockDiag, lean: base.lean, nSkip: base.nSkip, keepKey: base.keepKey, paths: base.paths || [], texts: base.texts || [], gtexts: base.gtexts, joined: base.joined, fontName: base.fontName, giant: G, reduced: true };
+  return G;
+}
+// 칸 나누는 기준을 골라 계획을 세운다. pref: 'auto'(캐드 블록 먼저, 안 되면 도형 간격) | 'block' | 'pitch'
+function planGiant(base, cfg, pref) {
+  let why = '';
+  let B = null;
+  if (pref !== 'pitch') { B = planBlocks(base, cfg); if (pref === 'block') return B.fail ? { fail: '캐드 블록 기준: ' + B.fail } : B;
+    if (B.fail) { why = B.fail; B = null; } else if (B.nReduced <= Math.max(30000, B.nShapes * 0.01)) return B; }
+  const P = planCells(base, cfg);
+  if (B) { // 자동: 블록 기준으로 덜 줄면 도형 간격 기준과 견주어 변환할 도형이 적은 쪽을 쓴다(메모리)
+    if (P.fail || P.nReduced >= B.nReduced) return B;
+    P.notes.push('캐드 블록 기준은 변환할 도형이 ' + B.nReduced + '개라 더 적게 드는 도형 간격 기준(' + P.nReduced + '개)으로 나눔'); return P; }
+  if (P.fail) return { fail: (why ? '캐드 블록 기준: ' + why + ' / 도형 간격 기준: ' : '') + P.fail };
+  if (why) P.notes.push('캐드 블록 기준으로는 나누지 못해 도형 간격 기준으로 나눔(' + why + ')');
+  return P;
+}
+// 칸 단위 변환의 결과 정리: 둘레로만 넣은 칸의 도형(이웃이 빠져 결과가 온전하지 않음)은 경고·검사 집계에서 뺀다
+function giantPost(R, cfg) {
+  const G = R.base.giant, nRed = R.base.shapes.length;
+  for (const L of R.layers) {
+    if (isOutT(L.target)) continue;
+    const keep = new Map(); let nBad = L.xBad || 0, worst = L.xWorst || 0, n = 0; const full = { shapes: 0, pads: 0, traces: 0, areas: 0 };
+    for (const s of L.shapes) {
+      const rid = s.partOf != null && s.partOf < nRed ? s.partOf : s.id, k = rid < nRed ? G.cen[rid] : -1, g = rid < nRed && G.glob[rid];
+      s.gk = g ? -2 : k; if (!g && k < 0) continue;
+      keep.set(s.id, 1); n++;
+      if (s.diff) { if (s.diff.maxDev > worst) worst = s.diff.maxDev; if (s.diff.maxDev > cfg.thr) nBad++; }
+      if (s.dup || s.sk) continue; const mul = g ? 1 : G.classes[k].n; full.shapes += mul; if (s.out === 'flash') full.pads += mul; else if (s.out === 'line') full.traces += mul; else full.areas += mul;
+    }
+    L.warnings = L.warnings.filter(w => w.id == null || keep.has(w.id));
+    L.verify = { worst, nBad, checked: n }; L.full = full;
+  }
 }
 
 /* ================================================================
@@ -2299,21 +2682,21 @@ function odbPolyArcs(P, tol) {
   }
   return o;
 }
-function odbContour(P, dx, dy, C) {
+function odbContour(P, dx, dy, C, hole) { // hole: 구멍 윤곽(섬과 반대 방향, 'H')
   let a = 0; const n = P.length;
   for (let i = 0; i < n; i++) {
     const p = P[i], q = P[(i + 1) % n]; a += p.x * q.y - q.x * p.y;
     // 호 구간은 현과 호 사이(활꼴) 넓이도 더한다. 빼면 반원처럼 호가 대부분인 도형의 방향을 거꾸로 판단한다
     if (p.b) { const c = Math.hypot(q.x - p.x, q.y - p.y), b = Math.abs(p.b), r = c * (1 + b * b) / (4 * b), th = 4 * Math.atan(b); a += (p.b > 0 ? 1 : -1) * r * r * (th - Math.sin(th)); }
   }
-  const o = [];
-  if (a > 0) { // 반시계 → 뒤에서부터
-    o.push('OB ' + C(P[0].x - dx) + ' ' + C(P[0].y - dy) + ' I');
+  const o = [], IH = hole ? ' H' : ' I';
+  if ((a > 0) !== !!hole) { // 섬은 시계 방향, 구멍은 반시계 방향으로 적는다
+    o.push('OB ' + C(P[0].x - dx) + ' ' + C(P[0].y - dy) + IH);
     for (let i = n - 1; i >= 0; i--) { const p = P[i], q = P[(i + 1) % n]; // q → p 로 간다
       if (!p.b) o.push('OS ' + C(p.x - dx) + ' ' + C(p.y - dy));
       else { const c = arcOf(p.x, p.y, q.x, q.y, p.b); o.push('OC ' + C(p.x - dx) + ' ' + C(p.y - dy) + ' ' + C(c.cx - dx) + ' ' + C(c.cy - dy) + ' ' + (p.b > 0 ? 'Y' : 'N')); } }
   } else {
-    o.push('OB ' + C(P[0].x - dx) + ' ' + C(P[0].y - dy) + ' I');
+    o.push('OB ' + C(P[0].x - dx) + ' ' + C(P[0].y - dy) + IH);
     for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n];
       if (!p.b) o.push('OS ' + C(q.x - dx) + ' ' + C(q.y - dy));
       else { const c = arcOf(p.x, p.y, q.x, q.y, p.b); o.push('OC ' + C(q.x - dx) + ' ' + C(q.y - dy) + ' ' + C(c.cx - dx) + ' ' + C(c.cy - dy) + ' ' + (p.b > 0 ? 'N' : 'Y')); } }
@@ -2323,6 +2706,7 @@ function odbContour(P, dx, dy, C) {
 // opt: { job, units: 'inch'|'mm', steps: bool, apTol, ellN }
 function buildOdb(R, base, opt) {
   // 스텝 묶기: 먼저 블록 삽입 기준으로 해 보고, 묶인 요소가 절반이 안 되면 반복 칸을 자동으로 찾아 묶는다
+  if (base.giant) return buildOdb1(R, base, Object.assign({}, opt, { mode: 'giant', steps: true }));
   if (!opt.steps || opt.mode) return buildOdb1(R, base, opt);
   let r = buildOdb1(R, base, Object.assign({}, opt, { mode: 'block' }));
   const d = r.diag; if (d.featStep * 2 >= d.featIn + d.featOut) return r;
@@ -2359,6 +2743,55 @@ function odbPitch(vals) {
     if (cnt) { p = (X[cur] - X[a]) / cnt; const q = Math.round(p * 1e5) / 1e5; if (Math.abs(p - q) * cnt < 3e-5) p = q; } } // 0.00001mm 단위 값에 충분히 가까우면 그 값으로
   return { p, at: X[a], info };
 }
+// 같은 스텝이 놓인 자리([x, y] 목록)를 배열 조각으로 접는다
+// (1) 좌표를 1e-7로 맞춘다(1e-13쯤의 계산 흔들림 때문에 같은 줄이 갈리지 않게) (2) 가장 흔한 간격의 격자에 올려, 꽉 찬 직사각형을 큰 것부터 떼어 낸다
+// (3) 격자에 안 맞는 자리와 자투리는 줄 단위로 접는다(같은 높이·일정 간격 = NX, 같은 줄이 일정 간격으로 쌓이면 NY)
+function odbFoldRows(pos) {
+  const E = 2e-6, rows = [], out = []; pos.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (let i = 0; i < pos.length;) {
+    let j = i + 1, dx = 0;
+    if (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E) { dx = pos[j][0] - pos[i][0]; j++; while (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E && Math.abs(pos[j][0] - pos[j - 1][0] - dx) < E) j++; }
+    rows.push({ x: pos[i][0], y: pos[i][1], dx, nx: j - i }); i = j;
+  }
+  rows.sort((a, b) => a.x - b.x || a.nx - b.nx || a.dx - b.dx || a.y - b.y);
+  for (let i = 0; i < rows.length;) {
+    const a = rows[i]; let j = i + 1, dy = 0; const same = r => Math.abs(r.x - a.x) < E && r.nx === a.nx && Math.abs(r.dx - a.dx) < E;
+    if (j < rows.length && same(rows[j])) { dy = rows[j].y - a.y; j++; while (j < rows.length && same(rows[j]) && Math.abs(rows[j].y - rows[j - 1].y - dy) < E) j++; }
+    out.push({ x: a.x, y: a.y, dx: a.dx, dy, nx: a.nx, ny: j - i }); i = j;
+  }
+  return out;
+}
+function odbFold(pos) {
+  const Q = 1e7, E = 2e-6, big = (a, b) => b.nx * b.ny - a.nx * a.ny;
+  pos = pos.map(p => [Math.round(p[0] * Q) / Q, Math.round(p[1] * Q) / Q]);
+  if (pos.length < 4) return odbFoldRows(pos).sort(big);
+  // 가장 흔한 간격(가로·세로)
+  const gap = k => { const v = [...new Set(pos.map(p => p[k]))].sort((a, b) => a - b), m = new Map(); let best = 0, bn = 0; for (let i = 1; i < v.length; i++) { const d = Math.round((v[i] - v[i - 1]) * 1e6) / 1e6; if (d < 1e-4) continue; const n = (m.get(d) || 0) + 1; m.set(d, n); if (n > bn) { bn = n; best = d; } } return [best, v[0], v[v.length - 1]]; };
+  const [dx, x0, x1] = gap(0), [dy, y0, y1] = gap(1);
+  if (!dx || !dy) return odbFoldRows(pos).sort(big);
+  const W = Math.round((x1 - x0) / dx) + 1, H = Math.round((y1 - y0) / dy) + 1;
+  if (W * H > 4e6 || W * H > pos.length * 50) return odbFoldRows(pos).sort(big);
+  const occ = new Uint8Array(W * H), rest = []; let nOn = 0;
+  for (const p of pos) { const i = Math.round((p[0] - x0) / dx), j = Math.round((p[1] - y0) / dy); if (Math.abs(x0 + i * dx - p[0]) < E && Math.abs(y0 + j * dy - p[1]) < E && !occ[j * W + i]) { occ[j * W + i] = 1; nOn++; } else rest.push(p); }
+  const out = [], hgt = new Int32Array(W), stI = new Int32Array(W + 1), stH = new Int32Array(W + 1);
+  for (let it = 0; it < 400 && nOn > 0; it++) {
+    // 꽉 찬 가장 큰 직사각형(막대 그림 방식)
+    let bA = 0, bi = 0, bj = 0, bw = 0, bh = 0; hgt.fill(0);
+    for (let j = 0; j < H; j++) {
+      let sp = 0;
+      for (let i = 0; i <= W; i++) {
+        const h = i < W ? (hgt[i] = occ[j * W + i] ? hgt[i] + 1 : 0) : 0; let st = i;
+        while (sp && stH[sp - 1] >= h) { sp--; const a = stH[sp] * (i - stI[sp]); if (a > bA) { bA = a; bi = stI[sp]; bw = i - stI[sp]; bh = stH[sp]; bj = j - bh + 1; } st = stI[sp]; }
+        if (h) { stI[sp] = st; stH[sp] = h; sp++; }
+      }
+    }
+    if (bA < 2) break;
+    for (let j = bj; j < bj + bh; j++) occ.fill(0, j * W + bi, j * W + bi + bw);
+    nOn -= bA; out.push({ x: x0 + bi * dx, y: y0 + bj * dy, dx: bw > 1 ? dx : 0, dy: bh > 1 ? dy : 0, nx: bw, ny: bh });
+  }
+  if (nOn > 0) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (occ[j * W + i]) rest.push([x0 + i * dx, y0 + j * dy]);
+  return (rest.length ? out.concat(odbFoldRows(rest)) : out).sort(big);
+}
 function buildOdb1(R, base, opt) {
   const inch = opt.units !== 'mm', tol = opt.apTol || 1e-4;
   const C = v => odbNum(inch ? v / 25.4 : v, inch ? 8 : 6);           // 좌표
@@ -2389,7 +2822,7 @@ function buildOdb1(R, base, opt) {
   const fLine = (x1, y1, x2, y2, w, pol, dx, dy) => 'L ' + C(x1 - dx) + ' ' + C(y1 - dy) + ' ' + C(x2 - dx) + ' ' + C(y2 - dy) + ' ' + ODB_SEP + 'r' + Zs(w) + ODB_SEP + ' ' + pol + ' 0';
   const fPad = (x, y, sym, pol, dx, dy) => 'P ' + C(x - dx) + ' ' + C(y - dy) + ' ' + ODB_SEP + sym + ODB_SEP + ' ' + pol + ' 0 0';
   const arcPoly = opt.arcPoly !== false, AT = 2e-4, noArc = P => arcPoly ? odbPolyArcs(P, AT) : P; // 영역의 호를 꺾은선으로(기본)
-  const fSurf = (P, pol, dx, dy) => ['S ' + pol + ' 0'].concat(odbContour(noArc(P), dx, dy, C), ['SE']).join('\n');
+  const fSurf = (P, pol, dx, dy, holes) => { let o = ['S ' + pol + ' 0'].concat(odbContour(noArc(P), dx, dy, C)); if (holes) for (const h of holes) o = o.concat(odbContour(noArc(h), dx, dy, C, true)); o.push('SE'); return o.join('\n'); };
   const triP = d => { const P = []; for (let i = 0; i < d.length; i += 3) P.push({ x: d[i], y: d[i + 1], b: d[i + 2] }); return P; };
   const lyUsed = new Set(), lyName = {};
   const layers = R.layers.map((L, i) => [L, i]).sort((a, b) => odbOrd(a[0].target) - odbOrd(b[0].target) || a[1] - b[1]).map(q => q[0]).map(L => {
@@ -2398,17 +2831,32 @@ function buildOdb1(R, base, opt) {
     return { L, name: nm, type: odbType(L.target), flat: L.shapes.some(s => !s.dup && !s.sk && s.level > 0) }; });
   for (const ly of layers) { ly.mixed = new Set(); if (ly.flat) for (const s of ly.L.shapes) { if (s.dup || s.sk || !s.parent) continue; let r = s; while (r.parent) r = r.parent; if (s.inst !== r.inst) ly.mixed.add(r); } } // 서로 다른 삽입에 걸친 묶음
   const ox = R.offset[0], oy = R.offset[1];
-  const cellMode = !!opt.steps && opt.mode === 'cell';
-  let useSteps = !!opt.steps && (cellMode || (base.insts.length > 1 && !R.layers.some(L => L.mirror && !isOutT(L.target))));
+  const cellMode = !!opt.steps && opt.mode === 'cell', giant = opt.mode === 'giant' ? base.giant : null, nRed = base.shapes.length, chkL = [];
+  if (giant && R.layers.some(L => L.mirror && !isOutT(L.target))) throw new Error('칸 단위 변환에서는 좌우 반전을 쓸 수 없습니다');
+  let useSteps = !!opt.steps && (cellMode || !!giant || (base.insts.length > 1 && !R.layers.some(L => L.mirror && !isOutT(L.target))));
   const instX = [], instY = [], instName = []; // 스텝 후보 자리(출력 좌표)
-  if (useSteps && !cellMode) for (const q of base.insts) { instX.push(q.x - ox); instY.push(q.y - oy); instName.push(q.name); }
+  if (giant) for (const q of giant.classes) { instX.push(q.rx - ox); instY.push(q.ry - oy); instName.push(q.name || 'cell'); }
+  if (useSteps && !cellMode && !giant) for (const q of base.insts) { instX.push(q.x - ox); instY.push(q.y - oy); instName.push(q.name); }
   // 요소를 하나씩 훑는다: cb(레이어 순번, 도형, 종류, 둘레 상자 x0 y0 x1 y1, (dx, dy) => 줄)
   const stat = { lines: 0, pads: 0, surfs: 0 };
+  // 칸 단위 변환(deep): 면과 같은 곳(패널 또는 같은 칸)에 적히는 그 면 안의 빈 곳은 음극성 요소 대신 그 면의 구멍 윤곽으로 적는다.
+  // 그래야 빈 곳 안의 섬을 스텝에 두어도 패널과 스텝 중 무엇을 먼저 그리든 결과가 같다.
+  const plainS = s => s.out !== 'line' && !s.ell, // 플래시(사각 등)도 외곽선 그대로 면으로 적는다
+     holeOf = new Map(), asHole = new Set(), flatK = new Set();
+  if (opt.mode === 'giant' && base.giant.deep) for (const ly of layers) {
+    if (isOutT(ly.L.target) || !ly.flat) continue; const sh = ly.L.shapes.filter(s => !s.dup && !s.sk), G = base.giant;
+    // 같은 곳에 적히는지: 패널(-2) / 같은 종류의 대표 칸 / 같은 표본 칸
+    const unitOf = s => { const k = s.gk; if (k === -2) return 'g'; if (k >= 0) return 'k' + k; const rid = s.partOf != null && s.partOf < nRed ? s.partOf : s.id, c = rid < nRed ? G.chk[rid] : -1; return c >= 0 ? 'c' + c : null; };
+    for (const s of sh) { const p = s.parent; const u = unitOf(s); if (s.level % 2 && p && u != null && unitOf(p) === u && !p.dup && !p.sk && p.level % 2 === 0 && plainS(s) && plainS(p)) { asHole.add(s); let a = holeOf.get(p); if (!a) holeOf.set(p, a = []); a.push(s.pts); } }
+    // 스텝에 둘 수 없는 종류(패널에 풀어 적는다): 칸 밖의 부모 위에 그려야 하는데 그 부모가 구멍으로 적히지 않은 것
+    for (const s of sh) { const k = s.gk, p = s.parent; if (k == null || k < 0 || !p || p.gk === k) continue; if (s.level % 2 || !asHole.has(p)) flatK.add(k); }
+  }
   const each = cb => layers.forEach((ly, li) => {
     if (isOutT(ly.L.target)) return;
-    const sh = ly.L.shapes.filter(s => !s.dup && !s.sk).sort((a, b) => a.level - b.level);
+    const sh = ly.L.shapes.filter(s => !s.dup && !s.sk && !asHole.has(s)).sort((a, b) => a.level - b.level);
     for (const s of sh) {
       const pol = s.level % 2 ? 'N' : 'P', b = s.bbox;
+      if (holeOf.has(s)) { cb(li, ly, s, 'surfs', b[0], b[1], b[2], b[3], (dx, dy) => fSurf(s.pts, pol, dx, dy, holeOf.get(s))); continue; }
       const surf = P => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of P) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } cb(li, ly, s, 'surfs', x0, y0, x1, y1, (dx, dy) => fSurf(P, pol, dx, dy)); };
       if (s.out === 'flash') { const sym = padSym(s.pad, s); if (sym) cb(li, ly, s, 'pads', b[0], b[1], b[2], b[3], (dx, dy) => fPad(s.pad.cx, s.pad.cy, sym, pol, dx, dy)); else surf(s.pts); }
       else if (s.out === 'line') {
@@ -2445,7 +2893,7 @@ function buildOdb1(R, base, opt) {
       };
     } else useSteps = false;
   }
-  const nI = useSteps && !cellMode ? instX.length : 0;
+  const nI = useSteps && !cellMode && !giant ? instX.length : 0;
   // 삽입별 줄 모음(레이어별), 패널 줄(레이어별)
   const instLines = [];
   const panel = layers.map(() => []);
@@ -2455,9 +2903,14 @@ function buildOdb1(R, base, opt) {
     }
   });
   each((li, ly, s, kind, x0, y0, x1, y1, fmt) => {
-    stat[kind]++;
     let own = -1;
-    if (useSteps && cellOf) {
+    if (giant) { // 대표 칸의 요소만 스텝에, 전역 도형은 패널에, 둘레로만 넣은 칸의 요소는 버린다(그 칸의 대표가 따로 있다)
+      const k = s.gk;
+      if (k === -2) { stat[kind]++; panel[li].push(fmt(0, 0)); return; }
+      if (k == null || k < 0) { const rid = s.partOf != null && s.partOf < nRed ? s.partOf : s.id, c = rid < nRed ? giant.chk[rid] : -1; if (c >= 0) (chkL[c] || (chkL[c] = [])).push(li + ' ' + fmt(giant.chkCells[c].x - ox, giant.chkCells[c].y - oy)); return; }
+      stat[kind] += giant.classes[k].n; own = k;
+    } else stat[kind]++;
+    if (giant) { /* 위에서 정함 */ } else if (useSteps && cellOf) {
       // 빈 곳이 있는 층: 안팎으로 겹친 객체들(맨 바깥 객체와 그 안의 것)은 그리는 순서가 지켜지도록 맨 바깥 객체의 칸에 통째로 넣는다
       let r = s; if (ly.flat) while (r.parent) r = r.parent;
       own = ly.flat && (r !== s || s.hasChild) ? cellOf(r.bbox[0], r.bbox[1], r.bbox[2], r.bbox[3]) : cellOf(x0, y0, x1, y1);
@@ -2482,47 +2935,48 @@ function buildOdb1(R, base, opt) {
     // 같은 깊이(극성 단계) 안에서만 줄을 정렬한다(빈 곳은 바깥 동박 뒤에 그려야 하므로 깊이 순서는 지킨다)
     il.forEach((a, li) => { const lv = il.lv && il.lv[li]; if (!lv) { a.sort(); return; } const ix = a.map((_, k) => k).sort((p, q) => lv[p] - lv[q] || (a[p] < a[q] ? -1 : a[p] > a[q] ? 1 : 0)); const b = ix.map(k => a[k]); for (let k = 0; k < b.length; k++) a[k] = b[k]; });
     const key = il.map(a => a.join('\n')).join('\n' + ODB_SEP + ODB_SEP + '\n');
-    let g = groups.get(key); if (!g) groups.set(key, g = { lines: il, insts: [], blk: instName[i] });
+    const fl = flatK.has(i), gkey = fl ? key + '\nFLAT' : key;
+    let g = groups.get(gkey); if (!g) groups.set(gkey, g = { lines: il, insts: [], blk: instName[i], flat: fl });
     g.insts.push(i); instLines[i] = null;
+  }
+  let giantCheck = null;
+  if (giant) {
+    // 표본 칸(대표와 따로 변환한 같은 종류의 칸)의 결과가 대표와 글자 그대로 같은지 본다
+    giantCheck = { n: 0, bad: 0, at: null };
+    const flatOf = il => { const o = []; il.forEach((a, li) => { for (const t of a) o.push(li + ' ' + t); }); return o.sort().join('\n'); };
+    const ref = new Map(); for (const g of groups.values()) { const t = flatOf(g.lines); for (const i of g.insts) ref.set(i, t); }
+    giant.chkCells.forEach((q, c) => { giantCheck.n++; const t = (chkL[c] || []).slice().sort().join('\n'); if (t !== (ref.get(q.k) || '')) { giantCheck.bad++; if (!giantCheck.at) giantCheck.at = [q.x - ox, q.y - oy]; } });
+    // 종류마다 그 종류의 모든 칸 자리를 넣는다
+    for (const g of groups.values()) { const ins = []; for (const k of g.insts) { const q = giant.classes[k]; for (let c = 0; c < q.n; c++) { ins.push(instX.length); instX.push(q.xs[c] - ox); instY.push(q.ys[c] - oy); } } g.insts = ins; }
   }
   let nFeatIn = 0, nFeatOut = 0, nSingle = 0, nFilled = 0; for (const a of panel) nFeatOut += a.length;
   for (const g of groups.values()) { nFilled += g.insts.length; if (g.insts.length < 2) nSingle++; let c = 0; for (const a of g.lines) c += a.length; nFeatIn += c * g.insts.length; }
   let steps = [...groups.values()].sort((a, b) => b.insts.length - a.insts.length);
   const flatAt = (g, dx, dy) => g.lines.forEach((arr, li) => { for (const t of arr) panel[li].push(odbShift(t, dx, dy, inch)); });
   // 같은 스텝이 놓인 자리를 배열 조각으로 접는다: 같은 높이에서 간격이 일정하면 NX로, 같은 줄이 일정 간격으로 쌓이면 NY로
-  const E = 2e-6;
-  const recsOf = g => {
-    const pos = g.insts.map(i => [instX[i], instY[i]]).sort((a, b) => a[1] - b[1] || a[0] - b[0]), rows = [], out = [];
-    for (let i = 0; i < pos.length;) {
-      let j = i + 1, dx = 0;
-      if (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E) { dx = pos[j][0] - pos[i][0]; j++; while (j < pos.length && Math.abs(pos[j][1] - pos[i][1]) < E && Math.abs(pos[j][0] - pos[j - 1][0] - dx) < E) j++; }
-      rows.push({ x: pos[i][0], y: pos[i][1], dx, nx: j - i }); i = j;
-    }
-    rows.sort((a, b) => a.x - b.x || a.nx - b.nx || a.dx - b.dx || a.y - b.y);
-    for (let i = 0; i < rows.length;) {
-      const a = rows[i]; let j = i + 1, dy = 0; const same = r => Math.abs(r.x - a.x) < E && r.nx === a.nx && Math.abs(r.dx - a.dx) < E;
-      if (j < rows.length && same(rows[j])) { dy = rows[j].y - a.y; j++; while (j < rows.length && same(rows[j]) && Math.abs(rows[j].y - rows[j - 1].y - dy) < E) j++; }
-      out.push({ x: a.x, y: a.y, dx: a.dx, dy, nx: a.nx, ny: j - i }); i = j;
-    }
-    return out.sort((a, b) => b.nx * b.ny - a.nx * a.ny);
-  };
+  const recsOf = g => odbFold(g.insts.map(i => [instX[i], instY[i]]));
   // 배열 조각 하나 = 스텝 하나. CAM(CoreCAM)은 반복 줄마다 블록 패드 한 줄을 만들기 때문에, 같은 스텝을 여러 조각으로 두면 목록에 같은 이름이 여러 번 나온다.
   // → 조각마다 이름을 따로 주고, 반복 수가 적은 조각(minRep 미만)은 스텝으로 두지 않고 패널에 풀어 적는다.
-  const minRep = Math.max(2, Math.round(opt.minRep) || 2), keep = []; let nFlatCell = 0, nKinds = 0;
+  // 캐드 블록 기준이면 최소 반복 수를 보지 않고 2번 이상이면 스텝
+  const byBlock = giant ? giant.mode === 'block' : opt.mode === 'block', minRep = byBlock ? 2 : Math.max(2, Math.round(opt.minRep) || 2), keep = []; let nFlatCell = 0, nKinds = 0;
   for (const g of steps) {
     let used = false;
     for (const r of (g.insts.length < 2 ? [{ x: instX[g.insts[0]], y: instY[g.insts[0]], dx: 0, dy: 0, nx: 1, ny: 1 }] : recsOf(g))) {
       const n = r.nx * r.ny;
-      if (n < minRep || keep.length >= 1500) { for (let b = 0; b < r.ny; b++) for (let a = 0; a < r.nx; a++) flatAt(g, r.x + a * r.dx, r.y + b * r.dy); if (g.insts.length > 1) nFlatCell += n; }
+      if (g.flat || n < minRep || keep.length >= 1500) { for (let b = 0; b < r.ny; b++) for (let a = 0; a < r.nx; a++) flatAt(g, r.x + a * r.dx, r.y + b * r.dy); if (g.insts.length > 1) nFlatCell += n; }
       else { keep.push({ lines: g.lines, blk: g.blk, rec: r, count: n, part: used }); used = true; }
     }
     if (used) nKinds++;
   }
   steps = keep.sort((a, b) => b.count - a.count);
   let featStep = 0; for (const g of steps) { let c = 0; for (const a of g.lines) c += a.length; featStep += c * g.count; }
+  if (giant) cell = { px: giant.px || 0, py: giant.py || 0, n: nFilled };
   if (cell) cell.n = nFilled;
   const usedNames = new Set(['panel']);
-  for (const g of steps) { let nm = odbName(g.blk), k = 1; while (usedNames.has(nm + (k > 1 ? '_' + k : ''))) k++; g.name = nm + (k > 1 ? '_' + k : ''); usedNames.add(g.name); }
+  // opt.oneStep: 내용이 같은 조각은 스텝 하나를 같이 쓰고(이름 하나) 반복 줄만 조각마다 적는다. 아니면 조각마다 이름을 따로 준다.
+  const nameOf = new Map();
+  for (const g of steps) { if (opt.oneStep && nameOf.has(g.lines)) { g.name = nameOf.get(g.lines); g.shared = true; continue; } let nm = odbName(g.blk), k = 1; while (usedNames.has(nm + (k > 1 ? '_' + k : ''))) k++; g.name = nm + (k > 1 ? '_' + k : ''); usedNames.add(g.name); nameOf.set(g.lines, g.name); }
+  const nDef = steps.filter(g => !g.shared).length;
   // 파일 만들기
   const files = new Map(), put = (path, lines) => files.set(path, lines.join('\n') + '\n');
   const featFile = (lines) => {
@@ -2537,7 +2991,7 @@ function buildOdb1(R, base, opt) {
   const now = new Date(), p2 = v => String(v).padStart(2, '0'), stamp = now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) + '.' + p2(now.getHours()) + p2(now.getMinutes()) + p2(now.getSeconds());
   put('misc/info', ['JOB_NAME=' + job, 'ODB_VERSION_MAJOR=' + (inch ? 7 : 8), 'ODB_VERSION_MINOR=' + (inch ? 0 : 1), 'ODB_SOURCE=DXF_to_ODB', 'CREATION_DATE=' + stamp, 'SAVE_DATE=' + stamp, 'SAVE_APP=DXF_to_ODB ' + BUILD, 'SAVE_USER=user'].concat(inch ? [] : ['UNITS=MM', 'MAX_UID=0']));
   const mx = []; let col = 1;
-  for (const nm of ['panel'].concat(steps.map(g => g.name))) mx.push('STEP {', '    COL=' + (col++), '    NAME=' + up(nm), '}', '');
+  for (const nm of ['panel'].concat(steps.filter(g => !g.shared).map(g => g.name))) mx.push('STEP {', '    COL=' + (col++), '    NAME=' + up(nm), '}', '');
   layers.forEach((ly, i) => mx.push('LAYER {', '    ROW=' + (i + 1), '    CONTEXT=BOARD', '    TYPE=' + ly.type, '    NAME=' + up(ly.name), '    POLARITY=POSITIVE', '    START_NAME=', '    END_NAME=', '    OLD_NAME=', '}', ''));
   put('matrix/matrix', mx);
   put('fonts/standard', ['XSIZE 0.302000', 'YSIZE 0.302000', 'OFFSET 0.000000']);
@@ -2557,8 +3011,10 @@ function buildOdb1(R, base, opt) {
     layers.forEach((ly, li) => put('steps/' + g.name + '/layers/' + ly.name + '/features', featFile(g.lines[li])));
   }
   for (const u of usr.values()) put('symbols/' + u.name + '/features', head.concat(['#', '#Layer features', '#', 'S P 0'], odbContour(arcPoly ? odbPolyArcs(u.pts, 2e-5) : u.pts, 0, 0, C), ['SE'])); // 심벌은 한 번만 적으므로 더 곱게 편다(패드 크기가 달라 보이지 않게)
+  const cntF = t => { if (t[0] !== 'S') return 1; let n = 0, i = -1; while ((i = t.indexOf(' I\n', i + 1)) >= 0) n++; return n; }; // 섬 윤곽 수(구멍은 세지 않는다)
+  let featTotal = 0; for (const a of panel) for (const t of a) featTotal += cntF(t); for (const g of steps) { let c = 0; for (const a of g.lines) for (const t of a) c += cntF(t); featTotal += c * g.count; }
   let bytes = 0; for (const t of files.values()) bytes += t.length;
-  return { job, files, bytes, units: inch ? 'inch' : 'mm', steps: steps.map(g => { const q = { name: g.name, count: g.count, nx: g.rec.nx, ny: g.rec.ny, L: 0, P: 0, S: 0 }; for (const a of g.lines) for (const l of a) q[l[0]]++; return q; }), nSr, nInst: steps.reduce((a, g) => a + g.count, 0), nKinds, nFlatCell, minRep, stat, layers: layers.map(l => l.name), lyName, mode: cellMode ? 'cell' : 'block', cell, pitchInfo, diag: { stat: base.instStat, cand: base.insts.length, filled: nFilled, single: nSingle, featIn: nFeatIn, featOut: nFeatOut, featStep }, noStepWhy: useSteps ? '' : cellMode ? '패드 간격에서 반복 피치를 찾지 못함' : (!opt.steps ? '스텝 묶기 꺼짐' : base.insts.length < 2 ? '블록 삽입이 없음' : '좌우 반전을 쓴 층이 있음') };
+  return { job, files, bytes, units: inch ? 'inch' : 'mm', steps: steps.map(g => { const q = { name: g.name, count: g.count, nx: g.rec.nx, ny: g.rec.ny, L: 0, P: 0, S: 0 }; for (const a of g.lines) for (const l of a) q[l[0]]++; return q; }), nSr, nInst: steps.reduce((a, g) => a + g.count, 0), nDef, oneStep: !!opt.oneStep, nKinds, nFlatCell, minRep, byBlock, stat, layers: layers.map(l => l.name), lyName, featTotal, giantCheck, giant: giant ? { by: giant.mode, nShapes: giant.nShapes, nCells: giant.nCells, nClasses: giant.classes.length, nReduced: giant.nReduced, blocks: giant.blocks } : null, mode: giant ? 'giant' : cellMode ? 'cell' : 'block', cell, pitchInfo, diag: { stat: base.instStat, cand: base.insts.length, filled: nFilled, single: nSingle, featIn: nFeatIn, featOut: nFeatOut, featStep }, noStepWhy: useSteps ? '' : cellMode ? '패드 간격에서 반복 피치를 찾지 못함' : (!opt.steps ? '스텝 묶기 꺼짐' : base.insts.length < 2 ? '블록 삽입이 없음' : '좌우 반전을 쓴 층이 있음') };
 }
 // 스텝 좌표로 적은 줄을 패널 좌표로 옮긴다(한 번만 나오는 삽입을 패널에 풀어 넣을 때)
 function odbShift(t, dx, dy, inch) {
@@ -2586,7 +3042,7 @@ function readOdb(files, emit) {
       if (a[0] === 'L') recs.push({ t: 'L', x1: +a[1], y1: +a[2], x2: +a[3], y2: +a[4], sym: +a[5], pol: a[6] });
       else if (a[0] === 'P') recs.push({ t: 'P', x: +a[1], y: +a[2], sym: +a[3], pol: a[4] });
       else if (a[0] === 'S') { surf = { t: 'S', pol: a[1], conts: [] }; recs.push(surf); }
-      else if (a[0] === 'OB') { cont = [[+a[1], +a[2]]]; surf.conts.push(cont); px = +a[1]; py = +a[2]; }
+      else if (a[0] === 'OB') { cont = [[+a[1], +a[2]]]; cont.hole = a[3] === 'H'; surf.conts.push(cont); px = +a[1]; py = +a[2]; }
       else if (a[0] === 'OS') { cont.push([+a[1], +a[2]]); px = +a[1]; py = +a[2]; }
       else if (a[0] === 'OC') { const ex = +a[1], ey = +a[2], cx = +a[3], cy = +a[4], r = hyp(px - cx, py - cy), ccw = a[5] === 'N'; if (r > 0) { let a1 = Math.atan2(py - cy, px - cx), a2 = Math.atan2(ey - cy, ex - cx), sw = ccw ? a2 - a1 : a1 - a2; while (sw <= 1e-12) sw += 2 * Math.PI; if (!ccw) sw = -sw; const st = Math.min(0.05, 2 * Math.acos(Math.max(0, 1 - 2e-5 / r))) || 0.05, n = Math.max(2, Math.ceil(Math.abs(sw) / st)); /* 활꼴 높이 0.00002mm 이하로 편다(큰 호도 둘레 상자·넓이가 맞게) */ for (let j = 1; j < n; j++) { const t = a1 + sw * j / n; cont.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } } cont.push([ex, ey]); px = ex; py = ey; }
     }
@@ -2608,7 +3064,7 @@ function readOdb(files, emit) {
       for (const r of f.recs) {
         if (r.t === 'L') { const sb = symBox(f.syms[r.sym] || '', f.su), rr = sb.r || 0; if (!sb.r) errors++; const x1 = r.x1 * u + ox, y1 = r.y1 * u + oy, x2 = r.x2 * u + ox, y2 = r.y2 * u + oy; emit(ly, 'stroke', r.pol === 'N' ? 1 : 0, [Math.min(x1, x2) - rr, Math.min(y1, y2) - rr, Math.max(x1, x2) + rr, Math.max(y1, y2) + rr], hyp(x2 - x1, y2 - y1), rr); }
         else if (r.t === 'P') { const sb = symBox(f.syms[r.sym] || '', f.su); if (sb.bad || !sb.b) { errors++; continue; } const x = r.x * u + ox, y = r.y * u + oy; emit(ly, 'flash', r.pol === 'N' ? 1 : 0, [x + sb.b[0], y + sb.b[1], x + sb.b[2], y + sb.b[3]], 0, 0); }
-        else for (const ct of r.conts) { const b = [Infinity, Infinity, -Infinity, -Infinity]; let ar = 0; for (let i = 0; i < ct.length; i++) { const p = ct[i], q = ct[(i + 1) % ct.length]; ar += p[0] * q[1] - q[0] * p[1]; b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } if (ar > 1e-12) errors++; /* 섬은 시계 방향이어야 한다 */ emit(ly, 'region', r.pol === 'N' ? 1 : 0, [b[0] * u + ox, b[1] * u + oy, b[2] * u + ox, b[3] * u + oy], Math.abs(ar) / 2 * u * u, 0); }
+        else for (const ct of r.conts) { const b = [Infinity, Infinity, -Infinity, -Infinity]; let ar = 0; for (let i = 0; i < ct.length; i++) { const p = ct[i], q = ct[(i + 1) % ct.length]; ar += p[0] * q[1] - q[0] * p[1]; b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); } if (ct.hole) { if (ar < -1e-12 || ct === r.conts[0]) errors++; continue; } /* 구멍은 반시계 방향, 섬 뒤에 */ if (ar > 1e-12) errors++; /* 섬은 시계 방향이어야 한다 */ emit(ly, 'region', r.pol === 'N' ? 1 : 0, [b[0] * u + ox, b[1] * u + oy, b[2] * u + ox, b[3] * u + oy], Math.abs(ar) / 2 * u * u, 0); }
       }
     }
     const lines = txt('steps/' + step + '/stephdr').split('\n'); let u = 25.4, cur = null;
@@ -2618,7 +3074,11 @@ function readOdb(files, emit) {
   return { errors, layers: lay, steps };
 }
 // ODB++를 다시 읽어 Gerber 쪽 결과(L.prims)와 요소 하나하나 맞는지 본다
-function checkOdb(odb, R) {
+function checkOdb(odb, R, full) {
+  if (odb.mode === 'giant' && !full) { // 칸 단위 변환: 전체를 펼친 결과가 메모리에 없으므로, 다시 읽어 요소 수와 형식만 대조한다(모양은 표본 칸 대조로 본다)
+    let total = 0; const rd = readOdb(odb.files, () => { total++; }), gc = odb.giantCheck || { n: 0, bad: 0 };
+    return { total, miss: Math.max(0, odb.featTotal - total), extra: Math.max(0, total - odb.featTotal), errors: rd.errors, ok: rd.errors === 0 && total === odb.featTotal && gc.bad === 0, giant: true, expect: odb.featTotal, chk: gc };
+  }
   const TOL = 6e-5, byName = {}, res = { total: 0, miss: 0, extra: 0, errors: 0, at: null };
   for (const L of R.layers) {
     const g = new Grid(2), items = [];
@@ -2786,7 +3246,7 @@ if (typeof document !== 'undefined') (function () {
   const SRC = document.currentScript ? document.currentScript.textContent : '', CORES = Math.min(4, Math.max(1, navigator.hardwareConcurrency || 1), navigator.deviceMemory ? Math.max(2, Math.floor(navigator.deviceMemory / 2)) : 4); // 워커마다 메모리를 쓰므로 PC 메모리에 맞춰 제한
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   $('build').textContent = '빌드 ' + BUILD;
-  const S = { dxf: null, base: null, fileName: '', layerTarget: {}, files: {}, odbNames: {}, filesEdited: {}, mirror: {}, overrides: {}, voids: {}, result: null, busy: false, pending: false };
+  const S = { dxf: null, base: null, fileName: '', giantMin: 300000, giantNote: '', layerTarget: {}, files: {}, odbNames: {}, filesEdited: {}, mirror: {}, overrides: {}, voids: {}, result: null, busy: false, pending: false };
   const V = { scale: 20, cx: 0, cy: 0, show: { cu1: true, cu2: true, mask: true, mask2: true, outline: true }, sels: [], box: null, flash: null, dpr: 1 };
   window.__app = { S, V };
   const KIND_COL = { stroke: '#34d17a', flash: '#ffb224', area: '#ff5aa8', fill: '#3fc1ff', text: '#f7e463' };
@@ -2820,9 +3280,14 @@ if (typeof document !== 'undefined') (function () {
     catch (e) { setMsg(e.message === 'BINARY' ? '바이너리 DXF는 읽을 수 없습니다. 오토캐드에서 "다른 이름으로 저장 → AutoCAD 2000 DXF"(ASCII)로 다시 저장해 주세요.' : '파일을 읽지 못했습니다: ' + esc(e.message), true); return; }
     loadText(text, name);
   }
+  const keepNow = () => new Set(Object.keys(S.layerTarget).filter(n => S.layerTarget[n] && S.layerTarget[n] !== 'none'));
+  function mkBase(keep) { return buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb' && $('oOdbStep').checked, S.font || null, keep); }
   function rebuildBase(fresh) {
     if (!S.dxf) return;
-    S.base = buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb' && $('oOdbStep').checked, S.font || null);
+    // 먼저 개수만 센다. 큰 도면(객체 S.giantMin개 이상)은 여기서 멈추고, 변환할 때 출력할 레이어만 펼친다(전부 펼치면 브라우저 메모리가 모자람)
+    S.base = buildBase(S.dxf, $('oUnit').value, false, S.font || null, new Set());
+    S.lean = S.base.nSkip >= S.giantMin;
+    if (!S.lean) S.base = mkBase(null);
     const b = S.base, stem = S.fileName.replace(/\.[^.]*$/, '') || 'output';
     if (fresh) {
       // 이름으로 추정: 마스크 → 솔더마스크, 동박처럼 보이는 이름 우선, 외형·치수·부품 같은 이름은 출력 안 함
@@ -2836,12 +3301,16 @@ if (typeof document !== 'undefined') (function () {
         S.layerTarget[name] = t;
       }
     }
-    $('fileInfo').textContent = S.fileName + ' · ' + (b.ver || '버전 표시 없음') + ' · 단위 ' + b.unitText + ' · 닫힌 도형 ' + b.shapes.length + '개';
-    let msg = '읽기 완료: 닫힌 도형 ' + b.shapes.length + '개, 열린 선 ' + (b.paths || []).length + '개, 글자 ' + (b.texts || []).length + '개, 무시한 객체 ' + b.ignored.length + '개.';
+    $('fileInfo').textContent = S.fileName + ' · ' + (b.ver || '버전 표시 없음') + ' · 단위 ' + b.unitText + (S.lean ? ' · 객체 약 ' + b.nSkip.toLocaleString() + '개' : ' · 닫힌 도형 ' + b.shapes.length + '개');
+    let msg = S.lean ? '읽기 완료: 객체 약 ' + b.nSkip.toLocaleString() + '개(큰 도면). 메모리를 아끼려고 개수만 세었고, 변환을 누르면 <b>출력할 레이어만</b> 펼칩니다.' : '읽기 완료: 닫힌 도형 ' + b.shapes.length + '개, 열린 선 ' + (b.paths || []).length + '개, 글자 ' + (b.texts || []).length + '개, 무시한 객체 ' + b.ignored.length + '개.';
     if (b.joined && b.joined.loops) msg += ' 끝이 맞닿은 열린 선 ' + b.joined.parts + '개를 이어 닫힌 외곽선 ' + b.joined.loops + '개로 만들었습니다.';
     if (b.ver && b.ver !== 'AC1015') msg += '<br>참고: 이 파일은 ' + esc(b.ver) + ' 형식입니다(AutoCAD 2000 = AC1015). 읽기는 시도했습니다.';
+    if (b.blockDiag && b.blockDiag.n) { const d = b.blockDiag;
+      msg += '<details style="margin-top:4px"><summary style="font-weight:400">블록 구성: 삽입 ' + d.n.toLocaleString() + '개(블록 ' + d.kinds + '종) · 닫힌 도형 중 블록 안 ' + d.inside.toLocaleString() + '개 / 밖 ' + d.outside.toLocaleString() + '개</summary><div style="font-size:12px;line-height:1.5">'
+        + '<b>블록별</b> (삽입 수 · 중첩 단계 · 삽입 하나에 직접 든 도형 / 안쪽 삽입)<br>' + d.blocks.map(q => esc(q.name) + ' × ' + q.n.toLocaleString() + (q.tr < q.n ? ' (회전·반전·배율 ' + (q.n - q.tr) + ')' : '') + ' · ' + (q.dMin === q.dMax ? q.dMin : q.dMin + '~' + q.dMax) + '단계 · 도형 ' + (Math.round(q.sh * 10) / 10) + ' / 삽입 ' + (Math.round(q.kids * 10) / 10) + (q.kid.length ? ' [' + esc(q.kid.join(', ')) + ']' : '')).join('<br>')
+        + '<br><b>레이어별</b> (블록 안 / 밖 · 도형이 많이 든 블록)<br>' + d.layers.filter(q => q.in + q.out > 0).map(q => esc(q.name) + ': ' + q.in.toLocaleString() + ' / ' + q.out.toLocaleString() + (q.by.length ? ' · ' + esc(q.by.join(', ')) : '')).join('<br>') + '</div></details>'; }
     setMsg(msg, false);
-    if (!b.shapes.length) setMsg('닫힌 도형(폴리선·원 등)을 찾지 못했습니다. 무시한 객체 목록을 확인해 주세요.', true);
+    if (!b.shapes.length && !S.lean) setMsg('닫힌 도형(폴리선·원 등)을 찾지 못했습니다. 무시한 객체 목록을 확인해 주세요.', true);
     renderLayerTable(); renderOutTable(); renderIgnored();
     clearResult(); S.dirty = true; S.dirtyFit = true; updateApply(); if ($('oAuto').checked) convert();
   }
@@ -2902,8 +3371,11 @@ if (typeof document !== 'undefined') (function () {
     $('dirtyBar').innerHTML = S.result ? '설정이 바뀌었습니다 — 눌러서 <b>변환</b>' : '레이어의 출력·규칙을 확인하고 눌러서 <b>변환</b>';
     $('hint1').textContent = has ? '레이어의 출력·규칙을 확인하고 "변환"을 누르면 결과가 여기에 표시됩니다.' : '도면을 열면 변환 결과가 여기에 표시됩니다.';
     $('applyMsg').innerHTML = !has ? '도면을 열고 레이어의 출력·규칙과 옵션을 정한 뒤 "변환"을 누르세요.' : dirty ? (S.result ? '<span class="bad">설정이 바뀌었습니다.</span> "변환"을 눌러야 결과와 내려받기에 반영됩니다(지금 보이는 것은 이전 설정의 결과).' : '레이어의 출력·규칙과 옵션을 확인한 뒤 "변환"을 누르세요.') : (info || '변환 결과가 현재 설정과 같습니다.');
-    for (const tg of outTargets()) { const b = $('dl_' + tg); if (b) b.disabled = !ok || !layerOf(tg); }
-    $('btnZip').disabled = $('btnOdbTgz').disabled = $('btnOdbZip').disabled = !ok;
+    const gi = !!(S.base && S.base.giant); // 칸 단위 변환: 화면에 있는 것은 대표 칸뿐이라 Gerber로는 내려받지 못한다
+    for (const tg of outTargets()) { const b = $('dl_' + tg); if (b) { b.disabled = !ok || !layerOf(tg) || gi; b.title = gi ? '칸 단위로 변환한 큰 도면은 ODB++로만 내려받을 수 있습니다' : ''; } }
+    $('btnZip').disabled = !ok || gi; $('btnOdbTgz').disabled = $('btnOdbZip').disabled = !ok;
+    $('giantOut').style.display = gi ? '' : 'none';
+    if (gi) $('giantOut').innerHTML = '<b style="color:#b45309">칸 단위로 변환한 큰 도면입니다.</b> ' + ($('oFormat').value === 'odb' ? '아래 "ODB++ 내려받기"로 내려받으세요.' : '출력 형식을 ODB++로 바꿔 내려받으세요(Gerber는 전체를 펼쳐야 해서 지원하지 않습니다).');
   }
   function markDirty(refit) { if (!S.base) return; S.dirty = true; S.dirtyFit = S.dirtyFit || !!refit; updateApply(); if ($('oAuto').checked) convert(); }
   function clearResult() { S.result = null; S.cfgApplied = null; V.sels = []; closePop(); $('hint').style.display = ''; renderToolbarLayers(); renderSummary(); renderLegend(); draw(); }
@@ -2916,19 +3388,44 @@ if (typeof document !== 'undefined') (function () {
     await new Promise(r => setTimeout(r, 20));
     const t0 = performance.now(), cfg = applied ? Object.assign({}, S.cfgApplied, { files: Object.assign({}, S.files), overrides: S.overrides, voids: S.voids }) : cfgNow();
     if (!applied && S.dirtyFit) refit = true;
-    let info = '';
+    let info = '', planned = false;
     try {
+      if (!applied) { // 큰 도면: 반복되는 칸을 찾아 대표 칸만 남긴 작은 도면으로 바꾼다(레이어 지정이 바뀌면 다시 찾는다)
+        const want = $('oGiant').checked, gkey = JSON.stringify([S.layerTarget, cfg.textOn, $('oGiantBy').value]);
+        const kp = S.lean ? keepNow() : null, kkey = kp ? [...kp].sort().join('\n') : null;
+        if ((S.base.reduced && (!want || S.giantKey !== gkey)) || (S.lean && S.base.keepKey !== kkey)) { $('busyMsg').textContent = S.lean ? '출력할 레이어를 펼치는 중…' : '도면을 다시 펼치는 중…'; await new Promise(r => setTimeout(r, 20)); S.base = null; S.base = mkBase(kp); S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); }
+        if (!S.base.reduced) {
+          S.giantNote = ''; let n = 0; for (const q of S.base.shapes) if (tgRule(cfg.layers[q.layer])) n++;
+          if (want && n >= S.giantMin) {
+            $('busyMsg').textContent = '반복되는 칸을 찾는 중… (도형 ' + n + '개)'; await new Promise(r => setTimeout(r, 30));
+            const G = planGiant(S.base, cfg, $('oGiantBy').value);
+            let plan = '';
+            if (G.fail) { S.giantNote = '칸 단위 변환을 쓰지 못해 전부 펼쳐 변환함: ' + G.fail; plan = '칸 단위로 나누지 못함(' + G.fail + ')';
+              if (S.base.shapes.length >= 1000000) { lastPlan(''); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
+            else plan = '칸 단위(' + (G.mode === 'block' ? '캐드 블록' : '도형 간격') + ' 기준): 도형 ' + n + '개 중 ' + G.nReduced + '개만 변환, 칸 ' + G.nCells + '개 ' + G.classes.length + '종' + (G.notes.length ? ' · ' + G.notes.join(' · ') : '');
+            S.planText = plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'); lastPlan(S.planText);
+            if (!G.fail) { planned = true; S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
+          }
+        }
+      }
       let pool = null;
-      if ($('oPar').checked && CORES > 1 && SRC && typeof Worker !== 'undefined') { try { pool = S.pool || (S.pool = makePool(SRC, CORES)); } catch (e) { console.warn('워커를 만들지 못해 한 코어로 변환합니다:', e); pool = null; } }
-      S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; await new Promise(r => setTimeout(r, 0)); }, S.result, pool);
+      // 칸을 방금 찾은 변환은 한 코어로: 놓아 준 전체 도면(수 GB)이 아직 치워지지 않은 채 워커를 띄우면 브라우저의 탭 메모리 한도를 넘는다(줄인 도면은 작아서 한 코어로도 빠름)
+      if (planned) { if (S.pool) { try { S.pool.close(); } catch (e) { } S.pool = null; } await new Promise(r => setTimeout(r, 60)); }
+      else if ($('oPar').checked && CORES > 1 && SRC && typeof Worker !== 'undefined') { try { pool = S.pool || (S.pool = makePool(SRC, CORES)); } catch (e) { console.warn('워커를 만들지 못해 한 코어로 변환합니다:', e); pool = null; } }
+      const heap = () => { try { return performance.memory ? ' · 메모리 ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : ''; } catch (e) { return ''; } };
+      const where = msg => { if (S.planText) lastPlan(S.planText + ' · 멈춘 곳: ' + msg + heap() + ' · ' + ((performance.now() - t0) / 1000).toFixed(0) + '초째'); };
+      BIG_NOTE = S.planText ? where : null;
+      where('변환 시작');
+      try { S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; where(msg); await new Promise(r => setTimeout(r, 0)); }, S.result, pool); } finally { BIG_NOTE = null; S.planText = ''; }
       S.result.ms = performance.now() - t0;
       if (!applied) { S.dirty = false; S.dirtyFit = false; S.cfgApplied = cfg; }
+      lastPlan('');
       const re = S.result.layers.filter(l => !l.reused).map(l => l.label + (l.partial ? '(바꾼 객체 ' + l.partial.changed + '개와 주변 ' + l.partial.compared + '개만)' : '')), keep = S.result.layers.filter(l => l.reused).map(l => l.label);
       const tm = { prep: 0, contact: 0, trace: 0, write: 0, compare: 0 }; let cores = 1; for (const l of S.result.layers) if (!l.reused && l.times) { for (const k in tm) tm[k] += l.times[k] || 0; cores = Math.max(cores, l.times.cores || 1); }
       const sec = v => (v / 1000).toFixed(1) + '초';
       S.result.stage = '<br><small>단계별: 패드 떼기·토막 ' + sec(tm.prep) + ' · 맞닿음·겹침 ' + sec(tm.contact) + ' · 배선 복원 ' + sec(tm.trace) + ' · Gerber 쓰기·읽기 ' + sec(tm.write) + ' · 형상 비교 ' + sec(tm.compare) + ' · 코어 ' + cores + '개 사용</small>';
-      info = '변환 완료(' + (S.result.ms / 1000).toFixed(1) + '초)' + (re.length ? ' · 변환한 층: ' + re.join(', ') : '') + (keep.length ? ' · 그대로 쓴 층: ' + keep.join(', ') : '') + (S.result.layers.length ? '' : ' · 출력할 레이어가 없습니다') + (re.length ? S.result.stage : '');
-    } catch (e) { console.error(e); S.result = null; setMsg('변환 중 오류: ' + esc(e.message), true); }
+      info = '변환 완료(' + (S.result.ms / 1000).toFixed(1) + '초)' + (re.length ? ' · 변환한 층: ' + re.join(', ') : '') + (keep.length ? ' · 그대로 쓴 층: ' + keep.join(', ') : '') + (S.result.layers.length ? '' : ' · 출력할 레이어가 없습니다') + (re.length ? S.result.stage : '') + (S.giantNote ? '<br><span class="bad">' + esc(S.giantNote) + '</span>' : '');
+    } catch (e) { console.error(e); S.result = null; lastPlan(''); setMsg('변환 중 오류: ' + esc(e.message), true); }
     S.busy = false; $('busy').style.display = 'none';
     $('hint').style.display = S.result && S.result.layers.length ? 'none' : '';
     updateApply(info);
@@ -2952,7 +3449,9 @@ if (typeof document !== 'undefined') (function () {
   function renderSummary() {
     const R = S.result;
     if (!R || !R.layers.length) { $('sumBox').innerHTML = '<span class="muted">' + (R ? '출력할 레이어가 없습니다. 레이어 표에서 출력할 레이어를 체크하세요.' : '아직 변환하지 않았습니다. 레이어의 출력·규칙과 옵션을 정하고 "변환"을 누르세요.') + '</span>'; $('warnBox').textContent = '없음'; $('apBox').textContent = '없음'; renderOverrides(); return; }
-    let h = '<table><thead><tr><th>출력</th><th class="num">패드<br>(플래시)</th><th class="num">배선<br>(객체/선분)</th><th class="num">영역<br>(대체)</th><th class="num">모서리<br>채움</th><th class="num">최대 차이<br>(mm)</th></tr></thead><tbody>';
+    const GI = R.base && R.base.giant;
+    let h = (GI ? '<div style="background:#fff7e6;border:1px solid #f0c36d;border-radius:4px;padding:6px 8px;margin-bottom:6px;line-height:1.5"><b>칸 단위 변환</b>(' + (GI.mode === 'block' ? '캐드 블록 기준' : '도형 간격 기준') + ') — 도형 ' + GI.nShapes.toLocaleString() + '개가 ' + (GI.mode === 'block' ? '블록 삽입 ' + GI.nCells.toLocaleString() + '개(' + esc(GI.blocks.map(a => a[0] + '×' + a[1].toLocaleString()).join(', ')) + ')에 들어 있고, 내용(자기 + 둘레)이 같은 삽입끼리 묶으면' : GI.px.toFixed(4) + ' × ' + GI.py.toFixed(4) + 'mm 칸 ' + GI.nCells.toLocaleString() + '개에 놓여 있고, 내용(자기 + 둘레 2칸)이 같은 칸끼리 묶으면') + ' <b>' + GI.classes.length + '종</b>입니다. 종류마다 대표 칸 하나와 그 둘레만 변환했습니다(도형 ' + GI.nReduced.toLocaleString() + '개' + (GI.nPieces ? ', 칸보다 큰 도형은 칸 경계에서 잘라 조각 ' + GI.nPieces.toLocaleString() + '개' : '') + (GI.nGlobal ? ', 통째로 둔 도형 ' + GI.nGlobal.toLocaleString() + '개' : '') + '). 아래 표와 미리보기는 <b>변환한 부분만</b> 보입니다. 전체 환산: ' + R.layers.filter(L => L.full).map(L => esc(L.label) + ' 패드 ' + L.full.pads.toLocaleString() + ' · 배선 ' + L.full.traces.toLocaleString() + ' · 영역 ' + L.full.areas.toLocaleString()).join(' / ') + (GI.notes.length ? '<br>' + esc(GI.notes.join(' / ')) : '') + '</div>' : '')
+      + '<table><thead><tr><th>출력</th><th class="num">패드<br>(플래시)</th><th class="num">배선<br>(객체/선분)</th><th class="num">영역<br>(대체)</th><th class="num">모서리<br>채움</th><th class="num">최대 차이<br>(mm)</th></tr></thead><tbody>';
     let allOk = true;
     for (const L of R.layers) {
       const st = L.stats, ok = L.verify.nBad === 0; if (!ok) allOk = false;
@@ -3227,6 +3726,10 @@ if (typeof document !== 'undefined') (function () {
   document.addEventListener('drop', ev => { const f = ev.dataTransfer && ev.dataTransfer.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => loadBuffer(rd.result, f.name); rd.readAsArrayBuffer(f); });
   $('btnExample').onclick = () => loadText(makeExampleDxf(), 'example.dxf');
   /* ---------- 글자 글꼴(트루타입) ---------- */
+  // 메모리 부족으로 탭이 죽어도 직전 변환이 어떤 계획이었는지 남긴다(다음에 열 때 보여 줌)
+  const PLAN_KEY = 'dxf2gerber_lastplan';
+  function lastPlan(t) { try { if (t) localStorage.setItem(PLAN_KEY, '빌드 ' + BUILD + ' · ' + (S.fileName || '') + ' · ' + t); else localStorage.removeItem(PLAN_KEY); } catch (e) { } }
+  try { const t = localStorage.getItem(PLAN_KEY); if (t) { localStorage.removeItem(PLAN_KEY); setMsg('직전 변환이 끝나지 못하고 멈췄습니다(메모리 부족 등). 그때의 계획: ' + esc(t), true); } } catch (e) { }
   const FONT_KEY = 'dxf2gerber_font';
   function fontStatus(err) {
     const m = $('fontMsg'), f = S.font;
@@ -3266,7 +3769,7 @@ if (typeof document !== 'undefined') (function () {
   const reformat = () => { applyFormat(); if (S.dxf) { S.overrides = {}; S.voids = {}; rebuildBase(false); } };
   $('oFormat').onchange = reformat; $('oOdbStep').onchange = () => { if ($('oFormat').value === 'odb') reformat(); };
   applyFormat();
-  for (const id of ['oOrigin', 'oRatio', 'oTouchPad', 'oGrid', 'oThr', 'oApTol', 'oEllN', 'oNoMacro', 'oFillPoly', 'oAllVoid', 'oPadCut', 'oOutW', 'oTextOn', 'oTextPct', 'oOpenOn', 'oOpenW']) $(id).addEventListener('change', () => { if (id === 'oTextOn' || id === 'oOpenOn') renderIgnored(); markDirty(id === 'oOrigin'); });
+  for (const id of ['oOrigin', 'oRatio', 'oTouchPad', 'oGrid', 'oThr', 'oApTol', 'oEllN', 'oNoMacro', 'oFillPoly', 'oAllVoid', 'oPadCut', 'oOutW', 'oTextOn', 'oTextPct', 'oOpenOn', 'oOpenW', 'oGiant', 'oGiantBy']) $(id).addEventListener('change', () => { if (id === 'oTextOn' || id === 'oOpenOn') renderIgnored(); markDirty(id === 'oOrigin'); });
   $('btnConvert').onclick = () => convert(); $('dirtyBar').onclick = () => convert();
   $('oAuto').onchange = () => { if ($('oAuto').checked && S.dirty) convert(); };
   $('coreN').textContent = CORES > 1 ? ' (' + CORES + '개)' : ' (코어 1개라 쓰지 않음)';
@@ -3281,13 +3784,14 @@ if (typeof document !== 'undefined') (function () {
     bs.forEach(b => b.disabled = true); msg.className = 'muted'; msg.textContent = 'ODB++ 만드는 중…';
     await new Promise(r => setTimeout(r, 30));
     try {
-      const t0 = performance.now(), odb = buildOdb(S.result, S.base, { job: stem, units: $('oOdbUnit').value, steps: $('oOdbStep').checked, minRep: +$('oOdbMin').value || 100, arcPoly: $('oOdbArc').checked, names: S.odbNames, apTol: cfgNow().apTol, ellN: cfgNow().ellN });
+      const t0 = performance.now(), odb = buildOdb(S.result, S.base, { job: stem, units: $('oOdbUnit').value, steps: $('oOdbStep').checked, minRep: +$('oOdbMin').value || 100, arcPoly: $('oOdbArc').checked, oneStep: $('oOdbOne').checked, names: S.odbNames, apTol: cfgNow().apTol, ellN: cfgNow().ellN });
       msg.textContent = 'ODB++ 다시 읽어 대조하는 중…'; await new Promise(r => setTimeout(r, 30));
       const c = checkOdb(odb, S.result);
       let h = '작업 이름 <b>' + esc(odb.job) + '</b> · 층 ' + esc(odb.layers.join(', ')) + ' · ' + odb.units + ' · 파일 ' + odb.files.size + '개 · ' + (odb.bytes / 1e6).toFixed(2) + 'MB(압축 전)<br>';
-      if (odb.mode === 'cell' && odb.cell) h += '스텝 기준: <b>반복 칸 자동</b>(동박이 블록 안에 없어 패드 간격으로 찾음) — 칸 ' + odb.cell.px.toFixed(7) + ' × ' + odb.cell.py.toFixed(7) + 'mm, 내용이 있는 칸 ' + odb.cell.n + '개, 요소의 ' + (100 * odb.diag.featStep / Math.max(1, odb.diag.featIn + odb.diag.featOut)).toFixed(1) + '%가 스텝 안<br>';
+      if (odb.mode === 'giant') h += '스텝 기준: <b>칸 단위 변환</b> — ' + (odb.giant.by === 'block' ? '캐드 블록(' + esc(odb.giant.blocks.map(a => a[0] + '×' + a[1].toLocaleString()).join(', ')) + '), 도형이 든 삽입 ' : '칸 ' + odb.cell.px.toFixed(7) + ' × ' + odb.cell.py.toFixed(7) + 'mm, 내용이 있는 칸 ') + odb.giant.nCells.toLocaleString() + '개(' + odb.giant.nClasses + '종), 전체 도형 ' + odb.giant.nShapes.toLocaleString() + '개 중 ' + odb.giant.nReduced.toLocaleString() + '개만 변환<br>';
+      else if (odb.mode === 'cell' && odb.cell) h += '스텝 기준: <b>반복 칸 자동</b>(동박이 블록 안에 없어 패드 간격으로 찾음) — 칸 ' + odb.cell.px.toFixed(7) + ' × ' + odb.cell.py.toFixed(7) + 'mm, 내용이 있는 칸 ' + odb.cell.n + '개, 요소의 ' + (100 * odb.diag.featStep / Math.max(1, odb.diag.featIn + odb.diag.featOut)).toFixed(1) + '%가 스텝 안<br>';
       else if (odb.steps.length) h += '스텝 기준: <b>DXF 블록 삽입</b><br>';
-      h += odb.steps.length ? '스텝 <b>' + odb.steps.length + '개</b>(내용 ' + odb.nKinds + '종, 스텝 하나 = 배열 하나 = CAM 블록 패드 한 줄)를 ' + odb.nInst + '곳에 반복: ' + esc(odb.steps.slice(0, 6).map(q => q.name + ' ' + q.nx + '×' + q.ny).join(', ')) + (odb.steps.length > 6 ? ' …' : '') + (odb.nFlatCell ? '<br>반복이 ' + odb.minRep + '번 미만인 조각 ' + odb.nFlatCell + '칸은 스텝으로 두지 않고 패널에 풀어 적음' : '') : '스텝 묶음 없음' + (odb.noStepWhy ? ' (' + odb.noStepWhy + ')' : odb.nFlatCell ? ' (한 배열로 ' + odb.minRep + '번 이상 반복되는 것이 없음 — "스텝으로 둘 최소 반복 수"를 낮추면 묶입니다)' : ' (똑같이 반복되는 부분이 없음)') + ' — 전부 panel 스텝에 적음';
+      h += odb.steps.length ? (odb.oneStep ? '스텝 <b>' + odb.nDef + '개</b>(같은 내용은 스텝 하나, 반복 줄 ' + odb.steps.length + '개)를 ' : '스텝 <b>' + odb.steps.length + '개</b>(내용 ' + odb.nKinds + '종, 스텝 하나 = 배열 하나 = CAM 블록 패드 한 줄)를 ') + odb.nInst + '곳에 반복: ' + esc(odb.steps.slice(0, 6).map(q => q.name + ' ' + q.nx + '×' + q.ny).join(', ')) + (odb.steps.length > 6 ? ' …' : '') + (odb.byBlock ? '<br>캐드 블록 기준: 최소 반복 수와 상관없이 2번 이상 반복되면 스텝' : '') + (odb.nFlatCell ? '<br>반복이 ' + odb.minRep + '번 미만인 조각 ' + odb.nFlatCell + '칸은 스텝으로 두지 않고 패널에 풀어 적음' : '') : '스텝 묶음 없음' + (odb.noStepWhy ? ' (' + odb.noStepWhy + ')' : odb.nFlatCell ? ' (한 배열로 ' + odb.minRep + '번 이상 반복되는 것이 없음 — "스텝으로 둘 최소 반복 수"를 낮추면 묶입니다)' : ' (똑같이 반복되는 부분이 없음)') + ' — 전부 panel 스텝에 적음';
       if (odb.steps.length) { const m = /STEP-REPEAT \{\s+NAME=(\S+)\s+X=(\S+)\s+Y=(\S+)\s+DX=(\S+)\s+DY=(\S+)\s+NX=(\d+)\s+NY=(\d+)/.exec(odb.files.get('steps/panel/stephdr')); if (m) h += '<br><span class="muted">첫 반복 배치: ' + esc(m[1].toLowerCase()) + ' X=' + m[2] + ' Y=' + m[3] + ' DX=' + m[4] + ' DY=' + m[5] + ' NX=' + m[6] + ' NY=' + m[7] + '</span>'; }
       if (odb.steps.length) { const q = odb.steps[0]; h += '<br><span class="muted">가장 많이 반복되는 스텝 <b>' + esc(q.name) + '</b>의 내용: 선 ' + q.L + '개, 패드 ' + q.P + '개, 영역(모서리 채움 등) ' + q.S + '개</span>'; }
       { let ns = 0, nf = 0, nl = 0, na = 0; for (const L of S.result.layers) if (L.stats && L.stats.same) { ns += L.stats.same; nf += L.stats.sameFlash; nl += L.stats.sameLine; na += L.stats.sameArea; }
@@ -3301,7 +3805,8 @@ if (typeof document !== 'undefined') (function () {
         h += '<br><span class="muted">블록 진단: 도면의 블록 삽입 ' + q.n + '개(블록 ' + q.kinds + '종, 맨 위 ' + q.top + '개 / 블록 안 ' + (q.n - q.top) + '개, 회전·반전·배율 있는 것 ' + q.nonTr + '개)' + (q.names.length ? ' — 많이 쓴 블록: ' + esc(q.names.map(a => a[0] + '×' + a[1]).join(', ')) : '') +
           '<br>스텝 후보(같은 블록이 이동만으로 2번 이상 놓인 삽입) ' + d.cand + '개' + (q.deep ? '(그중 블록 안의 삽입 ' + q.deep + '개)' : '') + ', 출력 층에 내용이 있는 후보 ' + d.filled + '개, 내용이 달라 혼자 남은 것 ' + d.single + '개 · 출력 요소 중 블록 후보 안 ' + d.featIn + '개 / 밖 ' + d.featOut + '개</span>';
       }
-      h += '<br>다시 읽기 대조: ' + (c.ok ? '<span class="ok">요소 ' + c.total + '개 모두 Gerber 결과와 일치</span>' : '<span class="bad">불일치 — 빠짐 ' + c.miss + ', 남음 ' + c.extra + ', 형식 오류 ' + c.errors + (c.at ? ' (예: ' + c.at[0].toFixed(3) + ', ' + c.at[1].toFixed(3) + ')' : '') + '</span>');
+      if (c.giant) h += '<br>표본 칸 대조(대표와 따로 변환한 같은 종류의 칸 ' + c.chk.n + '곳): ' + (c.chk.bad ? '<span class="bad">' + c.chk.bad + '곳이 대표와 다름' + (c.chk.at ? ' (예: ' + c.chk.at[0].toFixed(3) + ', ' + c.chk.at[1].toFixed(3) + ')' : '') + ' — 이 파일은 쓰지 마세요</span>' : '<span class="ok">모두 일치</span>') + '<br>다시 읽기: ' + (c.errors === 0 && c.total === c.expect ? '<span class="ok">요소 ' + c.total.toLocaleString() + '개, 형식 오류 없음</span>' : '<span class="bad">요소 ' + c.total + '개(기대 ' + c.expect + '), 형식 오류 ' + c.errors + '</span>');
+      else h += '<br>다시 읽기 대조: ' + (c.ok ? '<span class="ok">요소 ' + c.total + '개 모두 Gerber 결과와 일치</span>' : '<span class="bad">불일치 — 빠짐 ' + c.miss + ', 남음 ' + c.extra + ', 형식 오류 ' + c.errors + (c.at ? ' (예: ' + c.at[0].toFixed(3) + ', ' + c.at[1].toFixed(3) + ')' : '') + '</span>');
       h += ' · ' + ((performance.now() - t0) / 1000).toFixed(1) + '초';
       msg.innerHTML = h; msg.className = '';
       S.odbInfo = { steps: odb.steps.length, nInst: odb.nInst, ok: c.ok, total: c.total, bytes: odb.bytes, files: odb.files.size };
