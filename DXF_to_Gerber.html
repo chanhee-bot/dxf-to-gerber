@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-1100';
+const BUILD = '1219-1230';
 
 /* ================================================================
  * 1. 기하 기본
@@ -3295,7 +3295,7 @@ if (typeof document !== 'undefined') (function () {
     await new Promise(r => setTimeout(r, 20));
     const t0 = performance.now(), cfg = applied ? Object.assign({}, S.cfgApplied, { files: Object.assign({}, S.files), overrides: S.overrides, voids: S.voids }) : cfgNow();
     if (!applied && S.dirtyFit) refit = true;
-    let info = '';
+    let info = '', planned = false;
     try {
       if (!applied) { // 큰 도면: 반복되는 칸을 찾아 대표 칸만 남긴 작은 도면으로 바꾼다(레이어 지정이 바뀌면 다시 찾는다)
         const want = $('oGiant').checked, gkey = JSON.stringify([S.layerTarget, cfg.textOn, $('oGiantBy').value]);
@@ -3310,12 +3310,14 @@ if (typeof document !== 'undefined') (function () {
               if (n >= 1500000) { lastPlan(plan); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
             else plan = '칸 단위(' + (G.mode === 'block' ? '캐드 블록' : '도형 간격') + ' 기준): 도형 ' + n + '개 중 ' + G.nReduced + '개만 변환, 칸 ' + G.nCells + '개 ' + G.classes.length + '종' + (G.notes.length ? ' · ' + G.notes.join(' · ') : '');
             lastPlan(plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'));
-            if (!G.fail) { S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
+            if (!G.fail) { planned = true; S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
           }
         }
       }
       let pool = null;
-      if ($('oPar').checked && CORES > 1 && SRC && typeof Worker !== 'undefined') { try { pool = S.pool || (S.pool = makePool(SRC, CORES)); } catch (e) { console.warn('워커를 만들지 못해 한 코어로 변환합니다:', e); pool = null; } }
+      // 칸을 방금 찾은 변환은 한 코어로: 놓아 준 전체 도면(수 GB)이 아직 치워지지 않은 채 워커를 띄우면 브라우저의 탭 메모리 한도를 넘는다(줄인 도면은 작아서 한 코어로도 빠름)
+      if (planned) { if (S.pool) { try { S.pool.close(); } catch (e) { } S.pool = null; } await new Promise(r => setTimeout(r, 60)); }
+      else if ($('oPar').checked && CORES > 1 && SRC && typeof Worker !== 'undefined') { try { pool = S.pool || (S.pool = makePool(SRC, CORES)); } catch (e) { console.warn('워커를 만들지 못해 한 코어로 변환합니다:', e); pool = null; } }
       S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; await new Promise(r => setTimeout(r, 0)); }, S.result, pool);
       S.result.ms = performance.now() - t0;
       if (!applied) { S.dirty = false; S.dirtyFit = false; S.cfgApplied = cfg; }
