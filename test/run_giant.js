@@ -22,6 +22,22 @@ async function both(label, dxf, layers, extra, opt) {
   check('표본 칸 대조 일치', odb.giantCheck && odb.giantCheck.n > 0 && odb.giantCheck.bad === 0, JSON.stringify(odb.giantCheck));
   check('다시 읽기: 요소 수·형식', cnt.ok, '요소 ' + cnt.total + ' / 기대 ' + cnt.expect + ' 오류 ' + cnt.errors);
   if (!opt.noFull) check('전부 펼쳐 변환한 결과와 요소 하나하나 일치', fullChk.ok, '요소 ' + fullChk.total + ' 빠짐 ' + fullChk.miss + ' 남음 ' + fullChk.extra + ' 오류 ' + fullChk.errors + (fullChk.at ? ' 예 ' + fullChk.at.map(v => v.toFixed(3)) : ''));
+  { // 미리보기(패널 전체 그리기): 대표 칸의 결과를 모든 자리에 놓은 그림이 전부 펼쳐 변환한 결과와 같은 곳을 칠하는지 점을 찍어 본다
+    const V = giantView(RG), rnd = (s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)(12345);
+    const segD = (x, y, a) => { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a.x1) * dx + (y - a.y1) * dy) / L)) : 0; return Math.hypot(x - a.x1 - t * dx, y - a.y1 - t * dy); };
+    const hit = (it, x, y) => { const b = it.bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false; return it.s ? pip(it.s.flat, x, y) : it.a.t === 'c' ? segD(x, y, it.a) <= it.a.r : pip(it.a.pts, x, y); };
+    let nPt = 0, nDiff = 0, nIn = 0, cntOk = true; const info = [];
+    for (const L of RG.layers) { const v = V.get(L.target), F = RF.layers.find(l => l.target === L.target); if (!v || !F) continue;
+      let n = v.globShapes.filter(s => !s.dup && !s.sk).length; for (const q of v.cls) n += q.n * q.shapes.filter(s => !s.dup && !s.sk).length; if (n !== L.full.shapes) cntOk = false; info.push(L.label + ' ' + n + '/' + L.full.shapes);
+      const fs2 = F.shapes.filter(s => !s.dup && !s.sk), bb = RG.bbox;
+      for (let i = 0; i < 3000; i++) { const x = bb[0] + rnd() * (bb[2] - bb[0]), y = bb[1] + rnd() * (bb[3] - bb[1]);
+        let lf = -1; for (const s of fs2) { const b = s.bbox; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && (s.level || 0) > lf && pip(s.flat, x, y)) lf = s.level || 0; }
+        let lg = -1; for (const it of v.glob) if (it.lv > lg && hit(it, x, y)) lg = it.lv;
+        for (const q of v.cls) { const b = q.bb; if (!(b[2] >= b[0])) continue; for (let c = 0; c < q.n; c++) { const px = x - q.dx[c], py = y - q.dy[c]; if (px < b[0] || px > b[2] || py < b[1] || py > b[3]) continue; for (const lv of q.byLv) for (const it of lv) if (it.lv > lg && hit(it, px, py)) lg = it.lv; } }
+        const a = lf >= 0 && lf % 2 === 0, g = lg >= 0 && lg % 2 === 0; nPt++; if (a) nIn++; if (a !== g) nDiff++; } }
+    check('미리보기 자료: 도형 수가 전체 환산과 같음', cntOk, info.join(', '));
+    check('미리보기 자료: 칠하는 곳이 전부 펼친 결과와 같음', nIn > nPt * 0.02 && nDiff <= nPt * 0.003, '점 ' + nPt + ' 안쪽 ' + nIn + ' 다름 ' + nDiff);
+  }
   return { G, RG, RF, odb, fullChk };
 }
 (async () => {

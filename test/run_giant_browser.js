@@ -27,6 +27,18 @@ fs.writeFileSync(path.join(out, 'giant.dxf'), o.join('\n'));
   check('전체 환산 수: 패드 6000·배선 3000 / 마스크 6000', st && st.full === '6000/3000 6000/0', st && st.full);
   { const pl = await page.evaluate(() => ({ a: window.__plans, left: localStorage.getItem('dxf2gerber_lastplan') }));
     check('변환 중 계획과 멈춘 곳을 적어 두고 끝나면 지움', pl.a.length >= 2 && /칸 단위/.test(pl.a[0]) && pl.a.some(t => /멈춘 곳: /.test(t)) && pl.left === null, pl.a.length + '번 · ' + (pl.a[pl.a.length - 1] || '').slice(-80)); }
+  { // 미리보기는 패널 전체: 대표에서 가장 먼 자리에도 결과가 그려진다(멀리서는 칸을 간략히 칠하고, 확대하면 패드·빈 곳이 제 모양)
+    const r = await page.evaluate(async () => { const { S, V } = window.__app, cv = document.getElementById('cv'), R = S.result, q = S.base.giant.classes.slice().sort((a, b) => b.n - a.n)[0], ox = R.offset[0], oy = R.offset[1];
+      const px = (x, y) => { const d = cv.getContext('2d').getImageData(Math.round(cv.width / 2 + (x - V.cx) * V.scale), Math.round(cv.height / 2 - (y - V.cy) * V.scale), 1, 1).data; return d[0] + d[1] + d[2]; };
+      const wait = () => new Promise(r => setTimeout(r, 500));
+      let far = 0; for (let c = 0; c < q.n; c++) if (Math.hypot(q.xs[c] - q.rx, q.ys[c] - q.ry) > Math.hypot(q.xs[far] - q.rx, q.ys[far] - q.ry)) far = c;
+      const X = q.xs[far] - ox, Y = q.ys[far] - oy; await wait(); const whole = px(X + 1.4, Y + 0.6);
+      V.cx = X + 1.5; V.cy = Y + 1.5; V.scale = 150; window.dispatchEvent(new Event('resize')); await wait();
+      return { n: q.n, far: Math.hypot(q.xs[far] - q.rx, q.ys[far] - q.ry), whole, pad: px(X + 0.6, Y + 0.6), trace: px(X + 1.4, Y + 0.6), gap: px(X + 1.5, Y + 1.8) }; });
+    check('미리보기: 대표에서 먼 자리에도 그려짐(패널 전체)', r.far > 50 && r.whole > 75 && r.pad > 150 && r.trace > 150 && r.gap < 75, JSON.stringify(r));
+    await page.screenshot({ path: path.join(shots, 'giant_far_cell.png') });
+    await page.click('#btnFit').catch(() => {}); await page.waitForTimeout(400);
+  }
   check('요약에 안내', /칸 단위 변환/.test(await page.textContent('#sumBox')) && /3,000개/.test(await page.textContent('#sumBox')));
   check('Gerber 내려받기는 잠김, 안내 표시', await page.isDisabled('#btnZip') && await page.isDisabled('[id="dl_xc:L1_TOP"]') && await page.isVisible('#giantOut'));
   await page.screenshot({ path: path.join(shots, 'giant_gerber.png') });

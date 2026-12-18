@@ -114,7 +114,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       </div>
       <label for="oOpenOn" title="오토캐드에서 분해한 글자처럼, 동박·면 규칙 층의 열린 선(선·호·열린 폴리선)을 둥근 조리개 선으로 냅니다. 끄면 무시 목록에 남습니다. 선 규칙 층은 이 옵션과 상관없이 선으로 냅니다.">동박·면 층의 열린 선을 선으로 내기</label><input type="checkbox" id="oOpenOn" checked>
       <label for="oOpenW">열린 선 선폭 (mm)</label><input type="number" id="oOpenW" value="0.1" min="0.001" step="0.05">
-      <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 이때 미리보기에는 대표 칸과 그 둘레만 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
+      <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 미리보기에는 대표 칸의 결과를 모든 자리에 놓아 패널 전체가 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
       <label for="oGiantBy" title="칸 단위 변환에서 칸을 나누는 기준. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
     </div>
   </div>
@@ -169,6 +169,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
   <div class="card"><h2>변환 요약</h2><div id="sumBox" class="muted">도면을 열면 표시됩니다.</div></div>
   <div class="card"><h2>경고</h2><div id="warnBox" class="muted">없음</div></div>
   <div class="card"><h2>조리개 목록</h2><div id="apBox" class="muted">없음</div></div>
+  <div class="card"><h2>패드 크기별 판정</h2><div id="szBox" class="muted">변환하면 표시됩니다.</div></div>
   <div class="card"><h2>패드 판정 변경</h2><div id="ovBox" class="muted">없음</div></div>
   <div class="card"><h2>무시한 객체</h2><div id="ignBox" class="muted">없음</div></div>
 </section>
@@ -176,7 +177,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-0200';
+const BUILD = '1221-0400';
 
 /* ================================================================
  * 1. 기하 기본
@@ -1174,13 +1175,15 @@ function autoRole(s, target, ratio, touchPad) {
   if (s.pad) {
     if (s.pad.type !== 'R') return { role: 'pad' };
     const lo = Math.min(s.pad.w, s.pad.h), hi = Math.max(s.pad.w, s.pad.h);
-    let tv = false, pv = false;
+    let tv = false, pv = false, sw = false; const full = [];
     for (const c of s.contacts) {
       if (c.o.isVoid || c.o.parent === s || s.parent === c.o) continue;
+      if (c.ov >= c.e.len - 1e-4 && full.indexOf(c.e) < 0) full.push(c.e);
       if (c.e.len <= lo + 1e-6 && c.ov >= c.e.len - 1e-4) tv = true;
       if (c.ov < c.e.len - 1e-4 && c.ov >= c.oe.len - 1e-4) pv = true;
     }
-    if (hi / lo <= ratio + 1e-9) return (tv && !pv) ? { role: 'trace', why: '짧은 변 전체에 다른 객체가 이어짐' } : { role: 'pad' };
+    for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) if (full[i].dx * full[j].dx + full[i].dy * full[j].dy < -0.99) sw = true; // 마주 보는 두 변
+    if (hi / lo <= ratio + 1e-9) return (tv && !pv) ? { role: 'trace', why: '짧은 변 전체에 다른 객체가 이어짐' } : (sw && !pv) ? { role: 'region', why: '마주 보는 두 변 전체에 다른 객체가 이어짐(이음 토막)', quiet: true } : { role: 'pad' }; // 폭보다 짧은 이음 토막: 선으로는 못 내므로 외곽선 그대로
     return (touchPad !== false && pv && !tv) ? { role: 'pad', why: '더 좁은 객체가 변에 맞닿음' } : { role: 'trace' }; // touchPad를 끄면 비율만으로 판정
   }
   return { role: 'trace' };
@@ -1968,10 +1971,17 @@ function makePool(src, n) {
   };
 }
 // 객체 하나의 판정(자동 판정 + 눌러서 바꾼 것)
+// 패드 크기 표의 열쇠: 출력 대상 + 모양 + 크기(0.001mm 단위, 가로세로 구분 없음)
+function padDims(pad) { const a = pad.type === 'C' ? pad.d : pad.type === 'E' ? 2 * pad.rx : pad.w, b = pad.type === 'C' ? pad.d : pad.type === 'E' ? 2 * pad.ry : pad.h; return [Math.min(a, b), Math.max(a, b)]; }
+function padKey(target, pad) { const r = v => (Math.round(v * 1000) / 1000).toString(), d = padDims(pad); return target + '|' + pad.type + ' ' + r(d[0]) + 'x' + r(d[1]); }
 function decideRole(s, target, cfg, warn) {
   const au = autoRole(s, target, cfg.ratio, cfg.touchPad); s.auto = au.role; s.autoWhy = au.why || '';
   let role = au.role, why = au.why || '', quiet = !!au.quiet; const ov = cfg.overrides[s.id];
   const canTrace = !s.ell;
+  // 패드 크기 표에서 고른 것(같은 모양·크기 전부): 'pad' = 패드로, 'nopad' = 패드로 내지 않는다(길쭉한 사각은 배선으로, 그 밖은 외곽선 그대로 영역으로)
+  const sr = s.pad && cfg.sizeRoles ? cfg.sizeRoles[padKey(target, s.pad)] : undefined;
+  if (sr === 'pad') role = 'pad';
+  else if (sr === 'nopad' && role === 'pad') { if (!isMaskT(target) && s.pad.type === 'R' && Math.max(s.pad.w, s.pad.h) >= 1.5 * Math.min(s.pad.w, s.pad.h)) role = 'trace'; else { role = 'region'; why = '패드 크기 표에서 패드 아님으로 지정'; quiet = true; } }
   if (ov === 'pad' && s.pad) role = 'pad'; else if (ov === 'trace' && canTrace) role = 'trace'; else if (ov === 'region') { role = 'region'; why = '사용자 지정'; quiet = true; }
   else if (s.glyph && ov === undefined) { role = 'region'; why = '글자 윤곽(글꼴)'; quiet = true; } // 글꼴에서 뽑은 글자는 모양 그대로 영역으로
   if (s.isVoid && role === 'trace') { role = 'region'; why = '빈 곳'; quiet = true; }
@@ -2239,7 +2249,7 @@ async function convertAll(base, cfg, prog, prev, pool) {
   const ox = cfg.origin === 'll' && isFinite(gb[0]) ? gb[0] : 0, oy = cfg.origin === 'll' && isFinite(gb[1]) ? gb[1] : 0, out = [];
   const nBase = base.shapes.length;
   // 층 종류마다 결과에 영향을 주는 옵션만 본다(외형 선폭을 바꿔도 동박은 다시 변환하지 않도록)
-  const optKeyOf = tg => isOutT(tg) ? JSON.stringify([cfg.thr, cfg.apTol, cfg.ellN, cfg.outW, cfg.textOn !== false]) : JSON.stringify([cfg.ratio, cfg.touchPad !== false, cfg.grid, cfg.thr, cfg.apTol, !!cfg.noMacro, cfg.ellN, !!cfg.allVoid, cfg.padCut !== false, cfg.textOn !== false, cfg.textPct, cfg.openOn !== false, cfg.openW, !!cfg.fillPoly]);
+  const optKeyOf = tg => isOutT(tg) ? JSON.stringify([cfg.thr, cfg.apTol, cfg.ellN, cfg.outW, cfg.textOn !== false]) : JSON.stringify([cfg.ratio, cfg.touchPad !== false, cfg.grid, cfg.thr, cfg.apTol, !!cfg.noMacro, cfg.ellN, !!cfg.allVoid, cfg.padCut !== false, cfg.textOn !== false, cfg.textPct, cfg.openOn !== false, cfg.openW, !!cfg.fillPoly, Object.keys(cfg.sizeRoles || {}).filter(k => k.startsWith(tg + '|')).sort().map(k => k + '=' + cfg.sizeRoles[k])]);
   for (const [tg, idx] of targetList(base.layerCount, cfg.layers)) {
     let nid = nBase + idx * ID_SPAN;
     const mine = id => id < nBase ? !!base.shapes[id] && cfg.layers[base.shapes[id].layer] === tg : Math.floor((id - nBase) / ID_SPAN) === idx;
@@ -2593,6 +2603,44 @@ function planGiant(base, cfg, pref) {
   if (why) P.notes.push('캐드 블록 기준으로는 나누지 못해 도형 간격 기준으로 나눔(' + why + ')');
   return P;
 }
+// 칸 단위 변환의 미리보기 자료: 대표 칸의 결과를 그 종류의 모든 자리에 옮겨 그릴 수 있게 묶는다(도형을 펼쳐 담지 않는다).
+// 층마다 { maxLv, glob:[그림], cls:[{ n, dx, dy, bb, byLv:[[그림]], shapes, cover, kind, maxS, maxR }] }.
+// 그림 = { kind:'stroke'|'fill'|'flash'|'area'|'text', lv, bb, a(선·채움의 조각) 또는 s(외곽선 그대로 칠할 도형) }. 좌표는 대표 칸 자리 기준이고 dx·dy가 자리마다의 이동량.
+// 둘레로만 넣은 칸과 표본 칸의 도형(gk = -1)은 넣지 않는다 — ODB++에도 나가지 않는다.
+function giantView(R) {
+  const G = R.base.giant, out = new Map();
+  for (const L of R.layers) {
+    if (isOutT(L.target)) continue;
+    const v = { maxLv: 0, glob: [], globShapes: [], cls: G.classes.map(q => { const dx = new Float64Array(q.n), dy = new Float64Array(q.n); for (let c = 0; c < q.n; c++) { dx[c] = q.xs[c] - q.rx; dy[c] = q.ys[c] - q.ry; } return { n: q.n, dx, dy, bb: [Infinity, Infinity, -Infinity, -Infinity], byLv: [], shapes: [], cover: 0, kind: 'area', maxS: 0, maxR: 0, ar: {} }; }) };
+    for (const s of L.shapes) {
+      const k = s.gk; if (k == null || k === -1) continue;
+      const q = k >= 0 ? v.cls[k] : null; (q ? q.shapes : v.globShapes).push(s);
+      if (s.dup || s.sk) continue;
+      const lv = s.level || 0, items = [];
+      if (s.out === 'line') {
+        for (let i = 0; i < s.strokes.length; i++) { if (s.skS && s.skS.has(i)) continue; const t = s.strokes[i], r = t.w / 2; items.push({ kind: 'stroke', lv, bb: [Math.min(t.x1, t.x2) - r, Math.min(t.y1, t.y2) - r, Math.max(t.x1, t.x2) + r, Math.max(t.y1, t.y2) + r], a: { t: 'c', x1: t.x1, y1: t.y1, x2: t.x2, y2: t.y2, r }, ar: hyp(t.x2 - t.x1, t.y2 - t.y1) * t.w + Math.PI * r * r }); }
+        for (let i = 0; i < s.fills.length; i++) { if (s.skF && s.skF.has(i)) continue; const d = s.fills[i], P = []; for (let j = 0; j < d.length; j += 3) P.push({ x: d[j], y: d[j + 1], b: d[j + 2] }); const pts = flattenPath(P, FLAT_TOL); items.push({ kind: 'fill', lv, bb: bboxOf(pts), a: { pts }, ar: Math.abs(polyArea(pts)) }); }
+      } else items.push({ kind: s.glyph ? 'text' : s.out === 'flash' ? 'flash' : 'area', lv, bb: s.bbox, s, ar: Math.abs(s.area) });
+      if (lv > v.maxLv) v.maxLv = lv;
+      for (const it of items) {
+        if (!q) { v.glob.push(it); continue; }
+        (q.byLv[lv] || (q.byLv[lv] = [])).push(it);
+        const b = it.bb; if (b[0] < q.bb[0]) q.bb[0] = b[0]; if (b[1] < q.bb[1]) q.bb[1] = b[1]; if (b[2] > q.bb[2]) q.bb[2] = b[2]; if (b[3] > q.bb[3]) q.bb[3] = b[3];
+        q.cover += lv % 2 ? -it.ar : it.ar; q.ar[it.kind] = (q.ar[it.kind] || 0) + it.ar; if (it.a && it.a.t === 'c' && it.a.r > q.maxR) q.maxR = it.a.r;
+      }
+    }
+    v.glob.sort((a, b) => a.lv - b.lv);
+    for (const q of v.cls) {
+      for (let i = 0; i < q.byLv.length; i++) if (!q.byLv[i]) q.byLv[i] = [];
+      for (const s of q.shapes) { const b = s.bbox, m = Math.max(b[2] - b[0], b[3] - b[1]); if (m > q.maxS) q.maxS = m; if (!isFinite(q.bb[0]) || b[0] < q.bb[0]) q.bb[0] = b[0]; if (b[1] < q.bb[1] || !isFinite(q.bb[1])) q.bb[1] = b[1]; if (!(b[2] <= q.bb[2])) q.bb[2] = b[2]; if (!(b[3] <= q.bb[3])) q.bb[3] = b[3]; }
+      const A = (q.bb[2] - q.bb[0]) * (q.bb[3] - q.bb[1]); q.cover = A > 0 ? Math.min(1, Math.max(0.12, q.cover / A)) : 0;
+      let best = 0; for (const k in q.ar) if (q.ar[k] > best) { best = q.ar[k]; q.kind = k; } delete q.ar;
+    }
+    out.set(L.target, v);
+  }
+  return out;
+}
+
 // 칸 단위 변환의 결과 정리: 둘레로만 넣은 칸의 도형(이웃이 빠져 결과가 온전하지 않음)은 경고·검사 집계에서 뺀다
 function giantPost(R, cfg) {
   const G = R.base.giant, nRed = R.base.shapes.length;
@@ -3258,7 +3306,7 @@ if (typeof document !== 'undefined') (function () {
   const SRC = document.currentScript ? document.currentScript.textContent : '', CORES = Math.min(4, Math.max(1, navigator.hardwareConcurrency || 1), navigator.deviceMemory ? Math.max(2, Math.floor(navigator.deviceMemory / 2)) : 4); // 워커마다 메모리를 쓰므로 PC 메모리에 맞춰 제한
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   $('build').textContent = '빌드 ' + BUILD;
-  const S = { dxf: null, base: null, fileName: '', giantMin: 300000, giantNote: '', layerTarget: {}, files: {}, odbNames: {}, filesEdited: {}, mirror: {}, overrides: {}, voids: {}, result: null, busy: false, pending: false };
+  const S = { dxf: null, base: null, fileName: '', giantMin: 300000, giantNote: '', layerTarget: {}, files: {}, odbNames: {}, filesEdited: {}, mirror: {}, overrides: {}, voids: {}, sizeRoles: {}, result: null, busy: false, pending: false };
   const V = { scale: 20, cx: 0, cy: 0, show: { cu1: true, cu2: true, mask: true, mask2: true, outline: true }, sels: [], box: null, flash: null, dpr: 1 };
   window.__app = { S, V };
   const KIND_COL = { stroke: '#34d17a', flash: '#ffb224', area: '#ff5aa8', fill: '#3fc1ff', text: '#f7e463' };
@@ -3283,7 +3331,7 @@ if (typeof document !== 'undefined') (function () {
   function loadText(text, name) {
     let dxf;
     try { dxf = parseDxf(text); } catch (e) { setMsg('DXF를 읽지 못했습니다: ' + esc(e.message), true); return; }
-    S.dxf = dxf; S.fileName = name; S.overrides = {}; S.voids = {}; S.layerTarget = {}; S.layerPick = {}; S.odbNames = {}; S.filesEdited = {}; S.mirror = {}; S.result = null; V.sels = []; closePop();
+    S.dxf = dxf; S.fileName = name; S.overrides = {}; S.voids = {}; S.sizeRoles = {}; S.layerTarget = {}; S.layerPick = {}; S.odbNames = {}; S.filesEdited = {}; S.mirror = {}; S.result = null; V.sels = []; closePop();
     rebuildBase(true);
   }
   function loadBuffer(buf, name) {
@@ -3373,7 +3421,7 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- 변환 ---------- */
   function cfgNow() {
     const num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : d; };
-    return { layers: Object.assign({}, S.layerTarget), files: Object.assign({}, S.files), mirror: Object.assign({}, S.mirror), origin: $('oOrigin').value, ratio: num('oRatio', 4), touchPad: $('oTouchPad').checked, grid: num('oGrid', 0.002), thr: num('oThr', 0.005), apTol: num('oApTol', 0.0001), noMacro: $('oNoMacro').checked, ellN: Math.max(12, Math.round(num('oEllN', 48))), allVoid: $('oAllVoid').checked, padCut: $('oPadCut').checked, outW: num('oOutW', 0.1), textOn: $('oTextOn').checked, textPct: num('oTextPct', 10), openOn: $('oOpenOn').checked, openW: num('oOpenW', 0.1), fillPoly: $('oFillPoly').checked, overrides: S.overrides, voids: S.voids };
+    return { layers: Object.assign({}, S.layerTarget), files: Object.assign({}, S.files), mirror: Object.assign({}, S.mirror), origin: $('oOrigin').value, ratio: num('oRatio', 4), touchPad: $('oTouchPad').checked, grid: num('oGrid', 0.002), thr: num('oThr', 0.005), apTol: num('oApTol', 0.0001), noMacro: $('oNoMacro').checked, ellN: Math.max(12, Math.round(num('oEllN', 48))), allVoid: $('oAllVoid').checked, padCut: $('oPadCut').checked, outW: num('oOutW', 0.1), textOn: $('oTextOn').checked, textPct: num('oTextPct', 10), openOn: $('oOpenOn').checked, openW: num('oOpenW', 0.1), fillPoly: $('oFillPoly').checked, sizeRoles: Object.assign({}, S.sizeRoles), overrides: S.overrides, voids: S.voids };
   }
   // 설정(레이어 지정·옵션·반전)은 바꿔도 바로 변환하지 않고 '변환'을 눌렀을 때 한 번에 반영한다.
   function updateApply(info) {
@@ -3460,9 +3508,9 @@ if (typeof document !== 'undefined') (function () {
   const ROLE_T = { outline: '외형(선)', pad: '패드(플래시)', trace: '배선(선)', region: '영역', dup: '중복(출력 안 함)' };
   function renderSummary() {
     const R = S.result;
-    if (!R || !R.layers.length) { $('sumBox').innerHTML = '<span class="muted">' + (R ? '출력할 레이어가 없습니다. 레이어 표에서 출력할 레이어를 체크하세요.' : '아직 변환하지 않았습니다. 레이어의 출력·규칙과 옵션을 정하고 "변환"을 누르세요.') + '</span>'; $('warnBox').textContent = '없음'; $('apBox').textContent = '없음'; renderOverrides(); return; }
+    if (!R || !R.layers.length) { $('sumBox').innerHTML = '<span class="muted">' + (R ? '출력할 레이어가 없습니다. 레이어 표에서 출력할 레이어를 체크하세요.' : '아직 변환하지 않았습니다. 레이어의 출력·규칙과 옵션을 정하고 "변환"을 누르세요.') + '</span>'; $('warnBox').textContent = '없음'; $('apBox').textContent = '없음'; renderSizes(); renderOverrides(); return; }
     const GI = R.base && R.base.giant;
-    let h = (GI ? '<div style="background:#fff7e6;border:1px solid #f0c36d;border-radius:4px;padding:6px 8px;margin-bottom:6px;line-height:1.5"><b>칸 단위 변환</b>(' + (GI.mode === 'block' ? '캐드 블록 기준' : '도형 간격 기준') + ') — 도형 ' + GI.nShapes.toLocaleString() + '개가 ' + (GI.mode === 'block' ? '블록 삽입 ' + GI.nCells.toLocaleString() + '개(' + esc(GI.blocks.map(a => a[0] + '×' + a[1].toLocaleString()).join(', ')) + ')에 들어 있고, 내용(자기 + 둘레)이 같은 삽입끼리 묶으면' : GI.px.toFixed(4) + ' × ' + GI.py.toFixed(4) + 'mm 칸 ' + GI.nCells.toLocaleString() + '개에 놓여 있고, 내용(자기 + 둘레 2칸)이 같은 칸끼리 묶으면') + ' <b>' + GI.classes.length + '종</b>입니다. 종류마다 대표 칸 하나와 그 둘레만 변환했습니다(도형 ' + GI.nReduced.toLocaleString() + '개' + (GI.nPieces ? ', 칸보다 큰 도형은 칸 경계에서 잘라 조각 ' + GI.nPieces.toLocaleString() + '개' : '') + (GI.nGlobal ? ', 통째로 둔 도형 ' + GI.nGlobal.toLocaleString() + '개' : '') + '). 아래 표와 미리보기는 <b>변환한 부분만</b> 보입니다. 전체 환산: ' + R.layers.filter(L => L.full).map(L => esc(L.label) + ' 패드 ' + L.full.pads.toLocaleString() + ' · 배선 ' + L.full.traces.toLocaleString() + ' · 영역 ' + L.full.areas.toLocaleString()).join(' / ') + (GI.notes.length ? '<br>' + esc(GI.notes.join(' / ')) : '') + '</div>' : '')
+    let h = (GI ? '<div style="background:#fff7e6;border:1px solid #f0c36d;border-radius:4px;padding:6px 8px;margin-bottom:6px;line-height:1.5"><b>칸 단위 변환</b>(' + (GI.mode === 'block' ? '캐드 블록 기준' : '도형 간격 기준') + ') — 도형 ' + GI.nShapes.toLocaleString() + '개가 ' + (GI.mode === 'block' ? '블록 삽입 ' + GI.nCells.toLocaleString() + '개(' + esc(GI.blocks.map(a => a[0] + '×' + a[1].toLocaleString()).join(', ')) + ')에 들어 있고, 내용(자기 + 둘레)이 같은 삽입끼리 묶으면' : GI.px.toFixed(4) + ' × ' + GI.py.toFixed(4) + 'mm 칸 ' + GI.nCells.toLocaleString() + '개에 놓여 있고, 내용(자기 + 둘레 2칸)이 같은 칸끼리 묶으면') + ' <b>' + GI.classes.length + '종</b>입니다. 종류마다 대표 칸 하나와 그 둘레만 변환했습니다(도형 ' + GI.nReduced.toLocaleString() + '개' + (GI.nPieces ? ', 칸보다 큰 도형은 칸 경계에서 잘라 조각 ' + GI.nPieces.toLocaleString() + '개' : '') + (GI.nGlobal ? ', 통째로 둔 도형 ' + GI.nGlobal.toLocaleString() + '개' : '') + '). 아래 표는 <b>변환한 부분만</b> 셉니다. 미리보기는 대표의 결과를 그 종류의 모든 자리에 놓아 <b>패널 전체</b>를 그립니다(ODB++로 나가는 모양 그대로, 멀리서 보면 칸을 간략히 칠함). 전체 환산: ' + R.layers.filter(L => L.full).map(L => esc(L.label) + ' 패드 ' + L.full.pads.toLocaleString() + ' · 배선 ' + L.full.traces.toLocaleString() + ' · 영역 ' + L.full.areas.toLocaleString()).join(' / ') + (GI.notes.length ? '<br>' + esc(GI.notes.join(' / ')) : '') + '</div>' : '')
       + '<table><thead><tr><th>출력</th><th class="num">패드<br>(플래시)</th><th class="num">배선<br>(객체/선분)</th><th class="num">영역<br>(대체)</th><th class="num">모서리<br>채움</th><th class="num">최대 차이<br>(mm)</th></tr></thead><tbody>';
     let allOk = true;
     for (const L of R.layers) {
@@ -3503,7 +3551,36 @@ if (typeof document !== 'undefined') (function () {
       a += '</tbody></table></details>';
     }
     $('apBox').innerHTML = a; $('apBox').className = '';
-    renderOverrides();
+    renderSizes(); renderOverrides();
+  }
+  // 패드 모양(사각·원 등)인 객체를 출력 층·모양·크기별로 모아, 그 크기를 패드로 낼지 고르게 한다. 바꾼 것은 '변환'을 눌러야 반영된다.
+  function renderSizes() {
+    const box = $('szBox'); if (!box) return; box.innerHTML = ''; box.className = '';
+    const R = S.result, G = R && R.base && R.base.giant, rows = new Map(), TY = { R: '사각', C: '원', O: '오블롱', E: '타원' };
+    if (R) for (const L of R.layers) { if (isOutT(L.target)) continue; for (const s of L.shapes) { if (!s.pad || s.dup || s.gk === -1) continue;
+      const k = padKey(L.target, s.pad), n = G && s.gk >= 0 ? G.classes[s.gk].n : 1; let r = rows.get(k); if (!r) rows.set(k, r = { k, L, s, n: 0, pad: 0, trace: 0, region: 0 });
+      r.n += n; r[s.role === 'pad' ? 'pad' : s.role === 'trace' ? 'trace' : 'region'] += n; } }
+    for (const k in S.sizeRoles) if (!rows.has(k)) delete S.sizeRoles[k];
+    if (!rows.size) { box.innerHTML = '<span class="muted">패드 모양인 객체가 없습니다.</span>'; return; }
+    const list = [...rows.values()].sort((a, b) => viewRank(a.L.target) - viewRank(b.L.target) || b.n - a.n), top = document.createElement('div'); top.className = 'row';
+    top.innerHTML = '<small class="muted" style="flex:1 1 100%">모양·크기가 같은 객체를 한꺼번에 정합니다. <b>패드 아님</b>: 길쭉한 사각은 배선(선)으로, 그 밖은 외곽선 그대로 영역으로 냅니다. 바꾼 뒤 <b>변환</b>을 누르면 반영됩니다. 하나씩 눌러 바꾼 것이 이 표보다 먼저입니다.</small>';
+    const setAll = v => { for (const r of list) { if (!v) delete S.sizeRoles[r.k]; else if (tgRule(r.L.target) === 'cu') S.sizeRoles[r.k] = v; } renderSizes(); markDirty(); }; // 한꺼번에 정하기는 동박 규칙 층만(면 규칙 층은 줄마다)
+    for (const [t, v, id] of [['동박 층 모두 패드 아님', 'nopad', 'szNone'], ['동박 층 모두 패드', 'pad', 'szAll'], ['모두 자동', '', 'szAuto']]) { const b = document.createElement('button'); b.textContent = t; b.id = id; b.onclick = () => setAll(v); top.appendChild(b); }
+    box.appendChild(top);
+    const wrap = document.createElement('div'); wrap.style.cssText = 'max-height:300px;overflow:auto;margin-top:6px'; const tb = document.createElement('table'); tb.id = 'szTbl';
+    tb.innerHTML = '<thead><tr><th>출력</th><th>모양·크기 (mm)</th><th class="num">개수</th><th>지금</th><th>지정</th></tr></thead>'; const body = tb.createTBody();
+    for (const r of list) {
+      const tr = body.insertRow(), p = r.s.pad, r3 = v => (Math.round(v * 1000) / 1000).toString(), [lo, hi] = padDims(p);
+      tr.insertCell().textContent = r.L.label;
+      const c1 = tr.insertCell(); c1.textContent = (TY[p.type] || p.type) + ' ' + (p.type === 'C' ? '지름 ' + r3(lo) : r3(lo) + ' × ' + r3(hi)); c1.style.cursor = 'pointer'; c1.title = '누르면 이 크기의 객체 하나로 이동'; c1.onclick = () => zoomTo(r.s.bbox);
+      const c2 = tr.insertCell(); c2.className = 'num'; c2.textContent = r.n.toLocaleString();
+      tr.insertCell().textContent = [['패드', r.pad], ['배선', r.trace], ['영역', r.region]].filter(q => q[1]).map(q => q[0] + (r.pad + r.trace + r.region === q[1] ? '' : ' ' + q[1].toLocaleString())).join(' · ');
+      const sel = document.createElement('select'); sel.dataset.key = r.k; for (const [v, t] of [['', '자동'], ['pad', '패드'], ['nopad', '패드 아님']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+      sel.value = S.sizeRoles[r.k] || ''; if (sel.value) tr.style.background = '#fff7e6';
+      sel.onchange = () => { if (sel.value) S.sizeRoles[r.k] = sel.value; else delete S.sizeRoles[r.k]; tr.style.background = sel.value ? '#fff7e6' : ''; markDirty(); };
+      tr.insertCell().appendChild(sel);
+    }
+    wrap.appendChild(tb); box.appendChild(wrap);
   }
   function renderOverrides() {
     const box = $('ovBox'); box.innerHTML = ''; box.className = '';
@@ -3570,6 +3647,34 @@ if (typeof document !== 'undefined') (function () {
     else { o.beginPath(); const f = a.pts; o.moveTo(f[0][0] - VX, f[0][1] - VY); for (let i = 1; i < f.length; i++) o.lineTo(f[i][0] - VX, f[i][1] - VY); o.closePath(); o.fill(); }
   }
   function pathOf(o, f) { o.beginPath(); o.moveTo(f[0][0] - VX, f[0][1] - VY); for (let i = 1; i < f.length; i++) o.lineTo(f[i][0] - VX, f[i][1] - VY); o.closePath(); }
+  // 칸 단위 변환: 대표 칸의 결과를 그 종류의 모든 자리에 옮겨 그린다(패널 전체). 자료는 결과마다 한 번 묶어 둔다.
+  const GVC = new WeakMap();
+  function gviewOf(R, tg) { if (!R || !R.base || !R.base.giant) return null; let m = GVC.get(R); if (!m) { GVC.set(R, m = giantView(R)); PRIM_C.clear(); /* 다시 읽은 요소의 조각은 이제 그리지 않으므로 비운다 */ } return m.get(tg) || null; }
+  // 화면에 걸친 자리만 고른다. small = 화면에서 몇 점밖에 안 되는 칸(간략히 칠한다)
+  function gvVisible(gv, vb) {
+    const out = [], lod = 7 * V.dpr / V.scale;
+    for (const q of gv.cls) { const b = q.bb; if (!(b[2] >= b[0])) continue; const a = [];
+      for (let c = 0; c < q.n; c++) { const dx = q.dx[c], dy = q.dy[c]; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; a.push(c); }
+      if (a.length) out.push({ q, a, small: Math.max(b[2] - b[0], b[3] - b[1]) < lod }); }
+    return out;
+  }
+  function drawGiant(o, gv, tg, vb, byLayer, px0) {
+    const tiny = 1.5 * px0, vis = gvVisible(gv, vb), vx0 = VX, vy0 = VY; let lastCol = null;
+    const colOf = k => { const c = byLayer ? layerCol(tg) : kindCol(tg, k); if (c !== lastCol) { o.fillStyle = o.strokeStyle = c; lastCol = c; } };
+    const one = it => { const b = it.bb, w = b[2] - b[0], h = b[3] - b[1]; colOf(it.kind);
+      if (w < tiny && h < tiny) { o.fillRect(b[0] - VX, b[1] - VY, Math.max(w, px0), Math.max(h, px0)); return; }
+      if (it.s) { pathOf(o, V.scale < 300 ? it.s.coarse : it.s.flat); o.fill(); } else drawAtom(o, it.a); };
+    for (let lv = 0; lv <= gv.maxLv; lv++) { // 안쪽 깊이 순: 짝수 깊이는 칠하고 홀수 깊이(빈 곳)는 지운다
+      o.globalCompositeOperation = lv % 2 ? 'destination-out' : 'source-over';
+      for (const it of gv.glob) if (it.lv === lv && bbHit(it.bb, vb)) one(it);
+      for (const e of vis) { const q = e.q, b = q.bb;
+        if (e.small) { if (lv) continue; colOf(q.kind); o.globalAlpha = q.cover; const w = Math.max(b[2] - b[0], px0), h = Math.max(b[3] - b[1], px0); for (const c of e.a) o.fillRect(b[0] + q.dx[c] - VX, b[1] + q.dy[c] - VY, w, h); o.globalAlpha = 1; continue; }
+        const items = q.byLv[lv]; if (!items || !items.length) continue;
+        for (const c of e.a) { const dx = q.dx[c], dy = q.dy[c]; VX = vx0 - dx; VY = vy0 - dy; for (const it of items) { const t = it.bb; if (t[0] + dx > vb[2] || t[2] + dx < vb[0] || t[1] + dy > vb[3] || t[3] + dy < vb[1]) continue; one(it); } }
+        VX = vx0; VY = vy0; }
+    }
+    o.globalCompositeOperation = 'source-over';
+  }
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#10151b'; ctx.fillRect(0, 0, cv.width, cv.height);
     const R = S.result; if (!R) return;
@@ -3578,7 +3683,9 @@ if (typeof document !== 'undefined') (function () {
       const L = layerOf(tg); if (!L || V.show[tg] === false) continue;
       const o = off.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, off.width, off.height); world(o);
       const px0 = V.dpr / V.scale, tiny = 1.5 * px0; let lastCol = null, lastPol = -1;
+      const gv = gviewOf(R, tg); if (gv) drawGiant(o, gv, tg, vb, byLayer, px0);
       for (const p of L.prims) {
+        if (gv && !(p.kind === 'stroke' && p.sub === 'text')) continue; // 칸 단위 변환: 도형은 위에서 그렸다(글자 획·열린 선만 여기서)
         const b = p.bbox; if (b[0] > vb[2] || b[2] < vb[0] || b[1] > vb[3] || b[3] < vb[1]) continue;
         if (p.pol !== lastPol) { o.globalCompositeOperation = p.pol ? 'destination-out' : 'source-over'; lastPol = p.pol; }
         const col = byLayer ? layerCol(tg) : kindCol(tg, p.sub === 'text' ? 'text' : p.kind === 'region' ? p.sub : p.kind);
@@ -3604,6 +3711,13 @@ if (typeof document !== 'undefined') (function () {
       const L = layerOf(tg); if (!L || V.show[tg] === false) continue;
       if (isOutT(tg)) continue;
       ctx.lineWidth = 1 * px; ctx.strokeStyle = ctx.fillStyle = '#06301a';
+      const gv = gviewOf(R, tg);
+      if (gv) {
+        const rMin = 2.5 * V.dpr / V.scale, vx0 = VX, vy0 = VY, cl = a => { ctx.beginPath(); ctx.moveTo(a.x1 - VX, a.y1 - VY); ctx.lineTo(a.x2 - VX, a.y2 - VY); ctx.stroke(); for (const q of [[a.x1, a.y1], [a.x2, a.y2]]) { ctx.beginPath(); ctx.arc(q[0] - VX, q[1] - VY, 2.2 * px, 0, 2 * Math.PI); ctx.fill(); } };
+        for (const it of gv.glob) if (it.kind === 'stroke' && it.a.r >= rMin && bbHit(it.bb, vb)) cl(it.a);
+        for (const e of gvVisible(gv, vb)) { const q = e.q; if (q.maxR < rMin) continue; for (const c of e.a) { VX = vx0 - q.dx[c]; VY = vy0 - q.dy[c]; for (const lv of q.byLv) for (const it of lv) if (it.kind === 'stroke' && it.a.r >= rMin) cl(it.a); } }
+        VX = vx0; VY = vy0; continue;
+      }
       for (const p of L.prims) {
         if (p.kind !== 'stroke' || p.sub === 'text' || !bbHit(p.bbox, vb)) continue;
         if (p.d[4] * V.scale < 2.5 * V.dpr) continue;
@@ -3617,10 +3731,17 @@ if (typeof document !== 'undefined') (function () {
       ctx.lineWidth = 1.1 * px; ctx.strokeStyle = byLayer ? '#ffffff' : (isMaskT(tg) ? '#b9f5c8' : tg === 'cu2' || toneOf(tg) === 1 ? '#b8ccff' : '#ffffff');
       for (const q of (L.tpaths || [])) for (const P of q.strokes) { ctx.beginPath(); ctx.moveTo(P[0].x - VX, P[0].y - VY); for (let i = 1; i < P.length; i++) ctx.lineTo(P[i].x - VX, P[i].y - VY); ctx.stroke(); }
       if (L.paths) for (const q of L.paths) { const f = q.flat; ctx.beginPath(); ctx.moveTo(f[0][0] - VX, f[0][1] - VY); for (let i = 1; i < f.length; i++) ctx.lineTo(f[i][0] - VX, f[i][1] - VY); ctx.stroke(); }
-      for (const s of L.shapes) { if (!bbHit(s.bbox, vb) || (s.bbox[2] - s.bbox[0] < 3 * px && s.bbox[3] - s.bbox[1] < 3 * px)) continue; ctx.setLineDash(s.isVoid || s.dup ? [4 * px, 3 * px] : []); pathOf(ctx, V.scale < 300 ? s.coarse : s.flat); ctx.stroke(); }
+      const gv = gviewOf(R, tg), ol = s => { if (s.bbox[2] - s.bbox[0] < 3 * px && s.bbox[3] - s.bbox[1] < 3 * px) return; ctx.setLineDash(s.isVoid || s.dup ? [4 * px, 3 * px] : []); pathOf(ctx, V.scale < 300 ? s.coarse : s.flat); ctx.stroke(); };
+      if (gv) { // 칸 단위 변환: 대표 칸의 외곽선을 모든 자리에(둘레로만 넣은 칸은 그리지 않는다)
+        const vx0 = VX, vy0 = VY; for (const s of gv.globShapes) if (bbHit(s.bbox, vb)) ol(s);
+        for (const e of gvVisible(gv, vb)) { const q = e.q; if (q.maxS < 3 * px) continue; for (const c of e.a) { const dx = q.dx[c], dy = q.dy[c]; VX = vx0 - dx; VY = vy0 - dy; for (const s of q.shapes) { const b = s.bbox; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; ol(s); } } }
+        VX = vx0; VY = vy0;
+      } else for (const s of L.shapes) { if (!bbHit(s.bbox, vb)) continue; ol(s); }
       ctx.setLineDash([]);
     }
-    if (V.sels.length) { ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#ffe600'; for (const q of V.sels) { const s = findShape(q.target, q.id); if (s && bbHit(s.bbox, vb)) { pathOf(ctx, s.flat); ctx.stroke(); } } }
+    if (V.sels.length) { ctx.lineWidth = 2.5 * px; ctx.strokeStyle = '#ffe600'; for (const q of V.sels) { const s = findShape(q.target, q.id); if (!s) continue; const gv = s.gk >= 0 ? gviewOf(R, q.target) : null;
+      if (gv) { const k = gv.cls[s.gk], b = s.bbox, vx0 = VX, vy0 = VY; for (let c = 0; c < k.n; c++) { const dx = k.dx[c], dy = k.dy[c]; if (b[0] + dx > vb[2] || b[2] + dx < vb[0] || b[1] + dy > vb[3] || b[3] + dy < vb[1]) continue; VX = vx0 - dx; VY = vy0 - dy; pathOf(ctx, s.flat); ctx.stroke(); } VX = vx0; VY = vy0; } // 대표 칸의 도형: 그 종류의 모든 자리에 표시
+      else if (bbHit(s.bbox, vb)) { pathOf(ctx, s.flat); ctx.stroke(); } } }
     if (V.box) { const b = V.box, cross = b.x1 < b.x0; ctx.lineWidth = 1.2 * px; ctx.setLineDash(cross ? [5 * px, 4 * px] : []); ctx.strokeStyle = cross ? '#6dff9a' : '#6db3ff'; ctx.fillStyle = cross ? 'rgba(109,255,154,.12)' : 'rgba(109,179,255,.12)'; const x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); ctx.fillRect(x - VX, y - VY, w, h); ctx.strokeRect(x - VX, y - VY, w, h); ctx.setLineDash([]); }
     if (V.flash && Date.now() - V.flash.t < 1500) { const b = V.flash.bb, m = 10 * px; ctx.lineWidth = 2 * px; ctx.strokeStyle = '#ff3b3b'; ctx.strokeRect(b[0] - m - VX, b[1] - m - VY, b[2] - b[0] + 2 * m, b[3] - b[1] + 2 * m); }
   }
@@ -3644,7 +3765,7 @@ if (typeof document !== 'undefined') (function () {
   cv.addEventListener('wheel', ev => { ev.preventDefault(); const p = toWorld(ev), f = Math.pow(1.0015, -ev.deltaY); V.scale *= f; V.cx = p[0] - (p[0] - V.cx) / f; V.cy = p[1] - (p[1] - V.cy) / f; draw(); }, { passive: false });
   // 클릭: 하나 선택 / Ctrl·Shift+클릭: 선택에 더하거나 빼기 / Shift+끌기(또는 '영역 선택' 켜고 끌기): 상자로 여러 개 선택
   let drag = null;
-  const selectable = s => !s.dup && s.role !== 'outline';
+  const selectable = s => !s.dup && s.role !== 'outline' && s.gk !== -1;
   cv.addEventListener('contextmenu', ev => ev.preventDefault());
   cv.addEventListener('mousedown', ev => { const box = ev.button === 0 && (ev.shiftKey || $('vBox').checked); drag = { x: ev.clientX, y: ev.clientY, cx: V.cx, cy: V.cy, moved: false, box, w0: box ? toWorld(ev) : null, add: ev.shiftKey || ev.ctrlKey || ev.metaKey }; if (ev.button !== 0) ev.preventDefault(); });
   window.addEventListener('mousemove', ev => {
@@ -3668,7 +3789,10 @@ if (typeof document !== 'undefined') (function () {
     V.box = null;
     if (d.moved || ev.target !== cv || ev.button !== 0) { draw(); return; }
     const p = toWorld(ev); let best = null, bt = null;
-    for (const L of S.result.layers) { if (V.show[L.target] === false) continue; for (const s of L.shapes) if (!s.dup && p[0] >= s.bbox[0] && p[0] <= s.bbox[2] && p[1] >= s.bbox[1] && p[1] <= s.bbox[3] && pip(s.flat, p[0], p[1]) && (!best || s.area < best.area)) { best = s; bt = L.target; } }
+    for (const L of S.result.layers) { if (V.show[L.target] === false) continue; const gv = gviewOf(S.result, L.target);
+      for (const s of (gv ? gv.globShapes : L.shapes)) if (!s.dup && p[0] >= s.bbox[0] && p[0] <= s.bbox[2] && p[1] >= s.bbox[1] && p[1] <= s.bbox[3] && pip(s.flat, p[0], p[1]) && (!best || s.area < best.area)) { best = s; bt = L.target; }
+      if (gv) for (const q of gv.cls) { const b = q.bb; if (!(b[2] >= b[0])) continue; for (let c = 0; c < q.n; c++) { const x = p[0] - q.dx[c], y = p[1] - q.dy[c]; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+        for (const s of q.shapes) if (!s.dup && x >= s.bbox[0] && x <= s.bbox[2] && y >= s.bbox[1] && y <= s.bbox[3] && pip(s.flat, x, y) && (!best || s.area < best.area)) { best = s; bt = L.target; } } } }
     if (d.add) { if (best && selectable(best)) { const k = has(bt, best.id); if (k >= 0) V.sels.splice(k, 1); else V.sels.push({ target: bt, id: best.id }); } }
     else V.sels = best ? [{ target: bt, id: best.id }] : [];
     refreshPop(ev); draw();
