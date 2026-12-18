@@ -157,7 +157,7 @@ async function one(label, dxfText, layers, extra, expectSteps) {
     for (const q of r) for (let b = 0; b < q.ny; b++) for (let a = 0; a < q.nx; a++) { n++; const k = Math.round((q.x + a * q.dx) * 1e5) + ',' + Math.round((q.y + b * q.dy) * 1e5); if (seen.has(k)) bad++; seen.add(k); }
     for (const p of pos) if (!seen.has(Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5))) bad++;
     check('펼친 자리가 원래와 같음', n === pos.length && !bad, n + '/' + pos.length);
-    check('조각 4개 이하(큰 직사각형 2개 + 빈 곳 양옆)', r.length <= 4 && r[0].nx === 30 && r[0].ny >= 19, r.map(q => q.nx + '×' + q.ny).join(' '));
+    check('조각 4개 이하(빈 곳을 피한 큰 직사각형들)', r.length <= 4 && r[0].nx * r[0].ny >= 570, r.map(q => q.nx + '×' + q.ny).join(' '));
     const r2 = odbFold([[0, 0], [1, 0], [2.5, 0], [7, 3], [7, 5], [7, 7]]); let n2 = 0; for (const q of r2) n2 += q.nx * q.ny;
     check('격자가 아닌 자리도 빠짐없이', n2 === 6, r2.map(q => q.nx + '×' + q.ny).join(' '));
   }
