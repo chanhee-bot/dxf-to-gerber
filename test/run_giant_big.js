@@ -19,8 +19,8 @@ const dxf = o.join('\n'), mb = () => { if (global.gc) global.gc(); const m = pro
   const cfg = { layers: { L1: 'xc:L1', L2: 'xc:L2', SM1: 'xm:SM1', SM2: 'xm:SM2' }, files: {}, mirror: {}, origin: 'll', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, noMacro: false, ellN: 48, allVoid: true, padCut: true, overrides: {}, voids: {} };
   let t = Date.now(); let base = buildBase(parseDxf(dxf), 'auto', true);
   console.log('DXF ' + (dxf.length / 1e6).toFixed(2) + 'MB · 닫힌 도형 ' + base.shapes.length + '개 · 읽기 ' + ((Date.now() - t) / 1000).toFixed(1) + 's · ' + mb());
-  t = Date.now(); const G = planCells(base, cfg); if (G.fail) { console.log('실패:', G.fail); process.exit(1); }
-  console.log('칸 찾기 ' + ((Date.now() - t) / 1000).toFixed(1) + 's · 칸 ' + G.px.toFixed(4) + '×' + G.py.toFixed(4) + ' ' + G.nCells + '개, ' + G.classes.length + '종, 변환할 도형 ' + G.nReduced + '개 · ' + mb());
+  t = Date.now(); const G = planGiant(base, cfg, process.argv[4] || 'auto'); if (G.fail) { console.log('실패:', G.fail); process.exit(1); }
+  console.log('칸 찾기(' + G.mode + ') ' + ((Date.now() - t) / 1000).toFixed(1) + 's · ' + (G.mode === 'block' ? '블록 ' + G.blocks.map(a => a.join('×')).join(', ') + ' 삽입 ' : '칸 ' + G.px.toFixed(4) + '×' + G.py.toFixed(4) + ' ') + G.nCells + '개, ' + G.classes.length + '종, 변환할 도형 ' + G.nReduced + '개 · ' + mb());
   base = null; console.log('전체 도면을 놓은 뒤 ' + mb());
   t = Date.now(); const R = await convertAll(G.base, cfg);
   console.log('변환 ' + ((Date.now() - t) / 1000).toFixed(1) + 's · 기준 초과 ' + R.layers.map(l => l.verify.nBad).join('/') + ' · 전체 환산 ' + R.layers.map(l => l.label + ' 패드 ' + l.full.pads + ' 배선 ' + l.full.traces + ' 영역 ' + l.full.areas).join(' | ') + ' · ' + mb());

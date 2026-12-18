@@ -10,13 +10,13 @@ async function both(label, dxf, layers, extra, opt) {
   opt = opt || {};
   const cfg = cfgOf(layers, extra), full = buildBase(parseDxf(dxf), 'auto'), nFull = full.shapes.length;
   const t0 = Date.now(), RF = await convertAll(full, cfg), t1 = Date.now();
-  const G = planCells(buildBase(parseDxf(dxf), 'auto'), cfg);
+  const G = (opt.by === 'block' ? planBlocks : opt.by === 'auto' ? (b, c) => planGiant(b, c, 'auto') : planCells)(buildBase(parseDxf(dxf), 'auto'), cfg);
   console.log('\n== ' + label + ' (도형 ' + nFull + '개)');
   if (G.fail) { check('칸 단위 계획', !!opt.expectFail, '실패: ' + G.fail); return null; }
   const RG = await convertAll(G.base, cfg), t2 = Date.now();
   const odb = buildOdb(RG, G.base, { job: 't', units: 'mm', steps: true, minRep: opt.minRep || 2 });
   const cnt = checkOdb(odb, RG), fullChk = checkOdb(odb, RF, true);
-  console.log('   칸 ' + G.px.toFixed(4) + ' × ' + G.py.toFixed(4) + ', 내용 있는 칸 ' + G.nCells + '개, 종류 ' + G.classes.length + ', 변환한 도형 ' + G.nReduced + '/' + G.nShapes + ' (조각 ' + G.nPieces + ', 전역 ' + G.nGlobal + ') · 전부 ' + (t1 - t0) + 'ms / 칸 단위 ' + (t2 - t1) + 'ms · 스텝 ' + odb.steps.length + '개 ' + odb.nInst + '곳' + (G.notes.length ? ' · ' + G.notes.join(' / ') : ''));
+  console.log('   ' + (G.mode === 'block' ? '캐드 블록 기준(' + G.blocks.map(a => a[0] + '×' + a[1]).join(', ') + '), 삽입 ' : '칸 ' + G.px.toFixed(4) + ' × ' + G.py.toFixed(4) + ', 내용 있는 칸 ') + G.nCells + '개, 종류 ' + G.classes.length + ', 변환한 도형 ' + G.nReduced + '/' + G.nShapes + ' (조각 ' + G.nPieces + ', 전역 ' + G.nGlobal + ') · 전부 ' + (t1 - t0) + 'ms / 칸 단위 ' + (t2 - t1) + 'ms · 스텝 ' + odb.steps.length + '개 ' + odb.nInst + '곳' + (G.notes.length ? ' · ' + G.notes.join(' / ') : ''));
   check('줄어듦', G.nReduced < nFull * (opt.maxFrac || 0.6), G.nReduced + ' / ' + nFull);
   check('대표 칸 형상 비교 기준 이내', RG.layers.every(l => l.verify.nBad === 0), RG.layers.map(l => l.label + ' ' + l.verify.worst.toFixed(4)).join(', '));
   check('표본 칸 대조 일치', odb.giantCheck && odb.giantCheck.n > 0 && odb.giantCheck.bad === 0, JSON.stringify(odb.giantCheck));
@@ -63,6 +63,31 @@ async function both(label, dxf, layers, extra, opt) {
     for (let c = 0; c < 40; c++) for (let r = 0; r < 30; r++) d.rc('SM', 70 + c * 2.8, 2 + r * 2.8, 70 + c * 2.8 + 1.2, 2 + r * 2.8 + 1.2);
     d.w(0, 'ENDSEC'); d.w(0, 'EOF');
     await both('넓은 면 + 구멍(전역) / 옆에 반복 무늬', d.o.join('\n'), { CU: 'xc:CU', SM: 'xm:SM' }, {}, { maxFrac: 0.9 });
+  }
+  // ---- 캐드 블록 기준 ----
+  const blkStart = (d, name) => { d.w(0, 'BLOCK'); d.w(8, '0'); d.w(2, name); d.w(70, 0); d.w(10, 0); d.w(20, 0); d.w(30, 0); d.w(3, name); };
+  const ins = (d, name, x, y, cols, rows, dc, dr) => { d.w(0, 'INSERT'); d.w(8, '0'); d.w(2, name); d.w(10, x); d.w(20, y); if (cols) { d.w(70, cols); d.w(71, rows); d.w(44, dc); d.w(45, dr); } };
+  { // 5. 블록 배열(시험 2와 같은 도면)을 블록 기준으로
+    const d = W(); d.w(0, 'SECTION'); d.w(2, 'BLOCKS'); blkStart(d, 'PX');
+    d.rc('CU', 0.3, 0.3, 0.9, 0.9); d.rc('CU', 2.0, 0.3, 2.6, 0.9); d.rc('CU', 0.9, 0.5, 2.0, 0.7); d.w(0, 'CIRCLE'); d.w(8, 'CU'); d.w(10, 1.5); d.w(20, 2.2); d.w(40, 0.3); d.rc('SM', 0.25, 0.25, 0.95, 0.95);
+    d.w(0, 'ENDBLK'); d.w(0, 'ENDSEC'); d.w(0, 'SECTION'); d.w(2, 'ENTITIES'); ins(d, 'PX', 20, 30, 40, 35, 3.2, 3.0); d.rc('EDGE', 15, 25, 155, 140); d.w(0, 'ENDSEC'); d.w(0, 'EOF');
+    const r = await both('[블록 기준] 블록 배열 40×35 + 외형', d.o.join('\n'), { CU: 'xc:CU', SM: 'xm:SM', EDGE: 'xo:EDGE' }, {}, { by: 'block' });
+    if (r) { check('블록 기준으로 나눔, 스텝 이름 = 블록 이름', r.G.mode === 'block' && r.odb.steps.length >= 1 && r.odb.steps.every(s => /^px/.test(s.name)), r.odb.steps.map(s => s.name + ' ' + s.nx + '×' + s.ny).join(', ')); check('종류가 몇 개뿐(안쪽 + 가장자리)', r.G.classes.length <= 49, '종류 ' + r.G.classes.length); }
+  }
+  { // 6. 배열 안의 배열(ARRAYRECT 식: 이름 없는 블록 안에 항목 블록을 하나씩 삽입) + 줄 블록에 직접 든 레일 + 이웃 항목으로 넘어가는 이음
+    const d = W(); d.w(0, 'SECTION'); d.w(2, 'BLOCKS');
+    blkStart(d, '*U1'); d.rc('CU', 0.9, 0.3, 1.5, 0.9); d.rc('CU', 1.5, 0.5, 2.2, 0.7); d.rc('CU', 2.2, 0.3, 2.8, 0.9); d.rc('CU', 2.8, 0.52, 3.474, 0.68); d.rc('SM', 0.85, 0.25, 1.55, 0.95); d.w(0, 'ENDBLK'); // 항목: 패드-배선-패드 + 다음 항목의 패드로 가는 이음
+    blkStart(d, '*U2'); for (let i = 0; i < 12; i++) ins(d, '*U1', i * 2.574, 0); d.rc('CU', -0.6, 1.4, 12 * 2.574, 1.7); for (let i = 0; i < 12; i++) d.rc('CU', i * 2.574 + 1.1, 0.9, i * 2.574 + 1.3, 1.4); d.w(0, 'ENDBLK'); // 한 줄: 항목 12개 + 레일 + 레일에서 패드로 내려오는 가지
+    blkStart(d, '*U3'); for (let j = 0; j < 10; j++) ins(d, '*U2', 0, j * 2.574); d.w(0, 'ENDBLK');                // 줄 10개
+    blkStart(d, '*U4'); for (let k = 0; k < 4; k++) ins(d, '*U3', k * 12 * 2.574, 0); d.w(0, 'ENDBLK');           // 묶음 4개(가로로 이어짐)
+    d.w(0, 'ENDSEC'); d.w(0, 'SECTION'); d.w(2, 'ENTITIES'); for (let m = 0; m < 3; m++) ins(d, '*U4', 50, 40 + m * 10 * 2.574); d.w(0, 'ENDSEC'); d.w(0, 'EOF');
+    const r = await both('[블록 기준] 배열 안의 배열(48×30) + 줄마다 레일', d.o.join('\n'), { CU: 'xc:CU', SM: 'xm:SM' }, {}, { by: 'auto' });
+    if (r) check('블록 기준, 레일은 자르지 않음(조각 0)', r.G.mode === 'block' && r.G.nPieces === 0, r.G.mode + ' 조각 ' + r.G.nPieces + ' · 스텝 ' + r.odb.steps.map(s => s.name + ' ' + s.nx + '×' + s.ny).slice(0, 6).join(', '));
+  }
+  { // 7. 블록 없이 그린 도면은 자동에서 도형 간격 기준으로 넘어간다
+    const d = W(); d.w(0, 'SECTION'); d.w(2, 'ENTITIES'); for (let c = 0; c < 40; c++) for (let r = 0; r < 30; r++) { d.rc('CU', 5 + c * 3, 5 + r * 3, 5.8 + c * 3, 5.8 + r * 3); d.rc('CU', 6.2 + c * 3, 6.4 + r * 3, 7.2 + c * 3, 7.0 + r * 3); } d.w(0, 'ENDSEC'); d.w(0, 'EOF');
+    const r = await both('[자동] 블록 없는 반복 무늬', d.o.join('\n'), { CU: 'xc:CU' }, {}, { by: 'auto' });
+    if (r) check('도형 간격 기준으로 나눔', r.G.mode === 'pitch' && r.G.notes.some(n => /캐드 블록 기준으로는/.test(n)), r.G.mode + ' · ' + r.G.notes.join(' / '));
   }
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
