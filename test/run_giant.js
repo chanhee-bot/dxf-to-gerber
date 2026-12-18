@@ -64,6 +64,13 @@ async function both(label, dxf, layers, extra, opt) {
     d.w(0, 'ENDSEC'); d.w(0, 'EOF');
     await both('넓은 면 + 구멍(전역) / 옆에 반복 무늬', d.o.join('\n'), { CU: 'xc:CU', SM: 'xm:SM' }, {}, { maxFrac: 0.9 });
   }
+  { // 4-2. 칸보다 큰 틀(바깥 사각 + 안쪽 사각): 자르지 않고 통째로, 안쪽은 빈 곳
+    const d = W(); d.w(0, 'SECTION'); d.w(2, 'ENTITIES'); d.rc('CU', 140, 10, 170, 40); d.rc('CU', 141, 11, 169, 39);
+    for (let c = 0; c < 40; c++) for (let r = 0; r < 30; r++) { d.rc('CU', 5 + c * 3, 5 + r * 3, 5.8 + c * 3, 5.8 + r * 3); d.rc('CU', 6.2 + c * 3, 6.4 + r * 3, 7.2 + c * 3, 7.0 + r * 3); }
+    d.w(0, 'ENDSEC'); d.w(0, 'EOF');
+    const r = await both('큰 틀(안이 빈 사각) + 반복 무늬', d.o.join('\n'), { CU: 'xc:CU' });
+    if (r) { const pf = r.odb.files.get('steps/panel/layers/cu/features') || ''; check('틀은 조각 내지 않고 안쪽은 음극성', r.G.nPieces === 0 && /^(S N |P .* N )/m.test(pf), '조각 ' + r.G.nPieces); }
+  }
   // ---- 캐드 블록 기준 ----
   const blkStart = (d, name) => { d.w(0, 'BLOCK'); d.w(8, '0'); d.w(2, name); d.w(70, 0); d.w(10, 0); d.w(20, 0); d.w(30, 0); d.w(3, name); };
   const ins = (d, name, x, y, cols, rows, dc, dr) => { d.w(0, 'INSERT'); d.w(8, '0'); d.w(2, name); d.w(10, x); d.w(20, y); if (cols) { d.w(70, cols); d.w(71, rows); d.w(44, dc); d.w(45, dr); } };
