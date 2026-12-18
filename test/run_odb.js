@@ -150,6 +150,21 @@ async function one(label, dxfText, layers, extra, expectSteps) {
     let ok = true, msg = ''; try { cp.execFileSync('tar', ['xzf', tgz, '-C', dir]); const m = fs.readFileSync(path.join(dir, r.odb.job, 'matrix', 'matrix'), 'utf8'); ok = m.includes('STEP {') && fs.existsSync(path.join(dir, r.odb.job, 'steps', 'panel', 'layers', r.odb.layers[0], 'features')); msg = r.odb.files.size + '개 파일'; } catch (e) { ok = false; msg = String(e).slice(0, 120); }
     check(nm + '.tgz 풀기', ok, msg);
   }
+  { // 같은 내용은 스텝 하나로(oneStep): 이름 하나에 반복 줄 여러 개
+    console.log('\n같은 내용은 스텝 하나로(oneStep)');
+    const o = []; const w = (c, v) => o.push(String(c), String(v)); w(0, 'SECTION'); w(2, 'BLOCKS'); w(0, 'BLOCK'); w(8, '0'); w(2, 'PX'); w(70, 0); w(10, 0); w(20, 0); w(30, 0); w(3, 'PX');
+    w(0, 'CIRCLE'); w(8, 'CU'); w(10, 0.5); w(20, 0.5); w(40, 0.3); w(0, 'ENDBLK'); w(0, 'ENDSEC'); w(0, 'SECTION'); w(2, 'ENTITIES');
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 10; i++) { if (j === 4 && (i === 3 || i === 4)) continue; w(0, 'INSERT'); w(8, '0'); w(2, 'PX'); w(10, 5 + i * 2); w(20, 5 + j * 2); }
+    w(0, 'ENDSEC'); w(0, 'EOF');
+    const base = buildBase(parseDxf(o.join('\n')), 'auto', true), cfg = { layers: { CU: 'cu1' }, files: {}, mirror: {}, origin: 'll', ratio: 4, grid: 0.002, thr: 0.005, apTol: 0.0001, ellN: 48, overrides: {}, voids: {} };
+    const R = await convertAll(base, cfg);
+    const a = buildOdb(R, base, { job: 't', units: 'mm', steps: true, minRep: 2, mode: 'block' }), b = buildOdb(R, base, { job: 't', units: 'mm', steps: true, minRep: 2, mode: 'block', oneStep: true });
+    const nSR = t => (t.files.get('steps/panel/stephdr').match(/STEP-REPEAT/g) || []).length, nStep = t => new Set([...t.files.keys()].filter(k => /^steps\/(?!panel\/)/.test(k)).map(k => k.split('/')[1])).size;
+    check('끔: 조각마다 스텝', nStep(a) === nSR(a) && nSR(a) >= 3, '스텝 ' + nStep(a) + ' 반복 줄 ' + nSR(a));
+    check('켬: 스텝 하나에 반복 줄 여러 개', nStep(b) === 1 && nSR(b) === nSR(a) && b.nDef === 1, '스텝 ' + nStep(b) + ' 반복 줄 ' + nSR(b));
+    const cb = checkOdb(b, R); check('켬: 다시 읽기 대조 일치', cb.ok, JSON.stringify({ total: cb.total, miss: cb.miss, extra: cb.extra, errors: cb.errors }));
+    check('매트릭스에 스텝 이름이 한 번씩', (b.files.get('matrix/matrix').match(/NAME=PX/g) || []).length === 1);
+  }
   { // 스텝 자리 접기: 계산 흔들림(1e-13)이 있어도, 가운데가 빈 격자여도 큰 직사각형부터
     console.log('\n스텝 자리 접기(odbFold)');
     const pos = []; for (let j = 0; j < 40; j++) for (let i = 0; i < 30; i++) { if (j === 20 && i >= 10 && i < 14) continue; pos.push([5.1 + i * 2.574 + (j % 3 === 1 && (i === 0 || i === 29) ? 3e-13 : 0), -7.3 + j * 2.574 - (j % 3 === 1 && (i === 0 || i === 29) ? 2e-13 : 0)]); }
