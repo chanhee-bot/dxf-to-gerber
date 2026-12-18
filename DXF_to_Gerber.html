@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1219-1630';
+const BUILD = '1219-1830';
 
 /* ================================================================
  * 1. 기하 기본
@@ -2034,6 +2034,10 @@ async function convertLayerInc(L, cfg, chg, tick) {
   for (const s of touched) { s.lines = s.contacts = null; }
   L.times = { prep: 0, contact: 0, trace: tTrace, write: tWrite, compare: tCmp, cores: 1 }; L.partial = { changed: A.size, compared: D.size };
 }
+// 큰 도형을 처리하기 직전에 화면 쪽에 알린다(탭이 죽은 뒤 어느 도형에서 멈췄는지 남기려고). 화면이 없으면 아무 일도 하지 않는다.
+let BIG_NOTE = null;
+function noteBig(stage, s, label) { if (!BIG_NOTE) return; const b = s.bbox, w = b[2] - b[0], h = b[3] - b[1]; if (w < 30 && h < 30 && s.pts.length < 1500) return;
+  BIG_NOTE(label + ': ' + stage + ' — 큰 도형 #' + s.id + ' (' + s.layer + ', ' + w.toFixed(1) + '×' + h.toFixed(1) + 'mm, 꼭짓점 ' + s.pts.length + '개' + (s.role ? ', ' + s.role : '') + ')'); }
 async function convertLayer(L, cfg, tick, pool) {
   const T0 = Date.now(), times = L.times = { prep: L.prepMs || 0, contact: 0, trace: 0, write: 0, compare: 0, cores: 1 };
   const W = L.warnings, S = L.shapes;
@@ -2056,6 +2060,7 @@ async function convertLayer(L, cfg, tick, pool) {
   await tick(L.label + ': 맞닿음·겹침 검사');
   let cnt = 0;
   for (const s of act) {
+    noteBig('맞닿음·겹침 검사', s, L.label);
     for (const o of grid.query(s.bbox, CT)) {
       if (o.id <= s.id) continue;
       findContacts(s, o);
@@ -2096,6 +2101,7 @@ async function convertLayer(L, cfg, tick, pool) {
   }
   if (!par) for (const s of traces) {
     if (++cnt % 20 === 0) await tick(L.label + ': 배선 복원 ' + cnt + '/' + traces.length);
+    noteBig('배선 복원', s, L.label);
     applyTrace(s, traceCore(s, nbOf(s), cfg.fillPoly));
   }
   times.trace = Date.now() - T1;
@@ -2135,7 +2141,7 @@ async function convertLayer(L, cfg, tick, pool) {
       } catch (e) { if (typeof console !== 'undefined') console.warn('여러 코어 형상 비교 실패, 한 코어로 다시 합니다:', e); }
     }
     for (const s of act) {
-      if (!parC) { if (++cnt % 50 === 0) await tick(L.label + ': 형상 비교 ' + cnt + '/' + act.length); s.diff = compareOne(s, grid, pg, tcap, margin, cfg.grid, atomL); }
+      if (!parC) { if (++cnt % 50 === 0) await tick(L.label + ': 형상 비교 ' + cnt + '/' + act.length); noteBig('형상 비교', s, L.label); s.diff = compareOne(s, grid, pg, tcap, margin, cfg.grid, atomL); }
       const c = s.diff;
       if (c.maxDev > worst) worst = c.maxDev;
       if (c.maxDev > cfg.thr) { nBad++; bad.push(s); }
@@ -2263,6 +2269,7 @@ async function convertAll(base, cfg, prog, prev, pool) {
     for (const s of src) {
       if (++nDone % 500 === 0) await tick(L.label + ': 패드 떼어내기·토막 내기 ' + nDone + '/' + src.length);
       const w = workShape(s, ox, oy, mir); if (!w) continue;
+      noteBig('패드 떼어내기·토막 내기', w, L.label);
       let ws = [w], pads = [];
       if (w.glyph) { L.shapes.push(w); continue; }
       if (cu && cfg.padCut !== false) { const r = extractPads(w, cfg.ratio || 4); if (r.pads.length) { ws = r.shapes; pads = r.pads; } }
@@ -3322,7 +3329,7 @@ if (typeof document !== 'undefined') (function () {
             if (G.fail) { S.giantNote = '칸 단위 변환을 쓰지 못해 전부 펼쳐 변환함: ' + G.fail; plan = '칸 단위로 나누지 못함(' + G.fail + ')';
               if (S.base.shapes.length >= 1000000) { lastPlan(''); throw new Error('도형 ' + n + '개를 칸 단위로 나누지 못했습니다 — ' + G.fail + '. 이 크기는 전부 펼쳐 변환하면 메모리가 부족합니다. 옵션의 "칸을 나누는 기준"을 바꾸거나 출력할 레이어를 줄여 보세요.'); } }
             else plan = '칸 단위(' + (G.mode === 'block' ? '캐드 블록' : '도형 간격') + ' 기준): 도형 ' + n + '개 중 ' + G.nReduced + '개만 변환, 칸 ' + G.nCells + '개 ' + G.classes.length + '종' + (G.notes.length ? ' · ' + G.notes.join(' · ') : '');
-            lastPlan(plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'));
+            S.planText = plan + ' · 기준 선택 ' + $('oGiantBy').selectedOptions[0].textContent + ' · 여러 코어 ' + ($('oPar').checked ? '켬' : '끔'); lastPlan(S.planText);
             if (!G.fail) { planned = true; S.base = G.base; S.giantKey = gkey; S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); refit = true; }
           }
         }
@@ -3331,7 +3338,11 @@ if (typeof document !== 'undefined') (function () {
       // 칸을 방금 찾은 변환은 한 코어로: 놓아 준 전체 도면(수 GB)이 아직 치워지지 않은 채 워커를 띄우면 브라우저의 탭 메모리 한도를 넘는다(줄인 도면은 작아서 한 코어로도 빠름)
       if (planned) { if (S.pool) { try { S.pool.close(); } catch (e) { } S.pool = null; } await new Promise(r => setTimeout(r, 60)); }
       else if ($('oPar').checked && CORES > 1 && SRC && typeof Worker !== 'undefined') { try { pool = S.pool || (S.pool = makePool(SRC, CORES)); } catch (e) { console.warn('워커를 만들지 못해 한 코어로 변환합니다:', e); pool = null; } }
-      S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; await new Promise(r => setTimeout(r, 0)); }, S.result, pool);
+      const heap = () => { try { return performance.memory ? ' · 메모리 ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : ''; } catch (e) { return ''; } };
+      const where = msg => { if (S.planText) lastPlan(S.planText + ' · 멈춘 곳: ' + msg + heap() + ' · ' + ((performance.now() - t0) / 1000).toFixed(0) + '초째'); };
+      BIG_NOTE = S.planText ? where : null;
+      where('변환 시작');
+      try { S.result = await convertAll(S.base, cfg, async msg => { $('busyMsg').textContent = msg; where(msg); await new Promise(r => setTimeout(r, 0)); }, S.result, pool); } finally { BIG_NOTE = null; S.planText = ''; }
       S.result.ms = performance.now() - t0;
       if (!applied) { S.dirty = false; S.dirtyFit = false; S.cfgApplied = cfg; }
       lastPlan('');
