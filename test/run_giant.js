@@ -89,5 +89,26 @@ async function both(label, dxf, layers, extra, opt) {
     const r = await both('[자동] 블록 없는 반복 무늬', d.o.join('\n'), { CU: 'xc:CU' }, {}, { by: 'auto' });
     if (r) check('도형 간격 기준으로 나눔', r.G.mode === 'pitch' && r.G.notes.some(n => /캐드 블록 기준으로는/.test(n)), r.G.mode + ' · ' + r.G.notes.join(' / '));
   }
+  { // 8. 넓은 면(틀) 안의 빈 곳에 개구부 블록이 한도보다 많이 든 면 규칙 층: 통째로 남기지 않고 스텝으로, 빈 곳은 면의 구멍 윤곽으로
+    const keepIn = GIANT_IN; GIANT_IN = 200;
+    const d = W(), B = Math.tan(Math.PI / 8); d.w(0, 'SECTION'); d.w(2, 'BLOCKS');
+    blkStart(d, '*U1'); d.pl('SM', [[0, 0], [1.2, 0], [1.2, 0.4], [1.0, 0.4], [1.0, 0.8], [1.2, 0.8], [1.2, 1.2], [0, 1.2]]); d.w(0, 'ENDBLK');
+    blkStart(d, '*U2'); for (let i = 0; i < 60; i++) ins(d, '*U1', i * 2.574, 0); d.w(0, 'ENDBLK');
+    blkStart(d, '*U3'); d.rc('SM', -10, -10, 170, 145); d.pl('SM', [[-4, -5], [159, -5, B], [160, -4], [160, 133, B], [159, 134], [-4, 134, B], [-5, 133], [-5, -4, B]]); for (let j = 0; j < 50; j++) ins(d, '*U2', 0, j * 2.574); d.w(0, 'ENDBLK');
+    d.w(0, 'ENDSEC'); d.w(0, 'SECTION'); d.w(2, 'ENTITIES'); ins(d, '*U3', 100, 200); d.rc('SM', 60, 150, 70, 160); d.rc('SM', 62, 152, 68, 158); d.rc('SM', 64, 154, 66, 156); d.w(0, 'ENDSEC'); d.w(0, 'EOF');
+    const r = await both('[블록 기준] 넓은 면의 빈 곳 안에 개구부 60×50(한도 초과)', d.o.join('\n'), { SM: 'xm:SM' }, {}, { by: 'block', noFull: true });
+    GIANT_IN = keepIn;
+    if (r) {
+      const pf = r.odb.files.get('steps/panel/layers/sm/features') || '', st = r.odb.steps;
+      check('개구부는 스텝 하나 60×50', r.G.deep && st.length === 1 && st[0].nx === 60 && st[0].ny === 50, st.map(q => q.name + ' ' + q.nx + '×' + q.ny).join(', '));
+      check('빈 곳은 면의 구멍 윤곽(H)으로, 패널에 음극성 면 없음', / H\n/.test(pf) && !/^S N /m.test(pf), (pf.match(/ H\n/g) || []).length + '개');
+      const sf = r.odb.files.get('steps/' + (st[0] ? st[0].name : '') + '/layers/sm/features') || ''; check('스텝 안 개구부는 양극성', /^S P /m.test(sf) && !/^S N /m.test(sf));
+      // 넓이로 대조(면 요소만): 틀 180×155 − 빈 곳(165×139, 모서리 R1) + 개구부 3000×1.36 + 따로 그린 3겹 사각의 바깥 100 − 36(안쪽 2×2는 플래시라 뺌)
+      const areaF = 180 * 155 - (165 * 139 - (4 - Math.PI)) + 3000 * 1.36 + 100 - 36;
+      let areaO = 0; const poly = t => { let tot = 0; for (const blk of t.split('\nS ').slice(1)) { const sg = blk[0] === 'N' ? -1 : 1; for (const c of blk.split('\nOB ').slice(1)) { const P = [c.split('\n')[0].split(' ').slice(0, 2).map(Number)], hole = / H$/.test(c.split('\n')[0]); for (const l of c.split('\n').slice(1)) if (l.startsWith('OS ')) P.push(l.split(' ').slice(1, 3).map(Number)); let q = 0; for (let i = 0; i < P.length; i++) { const u = P[i], v = P[(i + 1) % P.length]; q += u[0] * v[1] - v[0] * u[1]; } tot += sg * (hole ? -1 : 1) * Math.abs(q) / 2; } } return tot; };
+      areaO = poly('\n' + pf) + (st[0] ? st[0].nx * st[0].ny * poly('\n' + sf) : 0);
+      check('알짜 넓이가 도면과 같음', Math.abs(areaF - areaO) < 0.02, areaF.toFixed(3) + ' / ' + areaO.toFixed(3));
+    }
+  }
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
