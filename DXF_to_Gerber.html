@@ -176,7 +176,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1220-1900';
+const BUILD = '1221-0200';
 
 /* ================================================================
  * 1. 기하 기본
@@ -3002,11 +3002,23 @@ function buildOdb1(R, base, opt) {
   const outLs = R.layers.filter(L => isOutT(L.target)), OLy = outLs.find(L => L.target === 'outline') || outLs.find(L => OUT_NAME.test(L.label)) || outLs[0], big = OLy ? OLy.shapes.slice().sort((a, b) => Math.abs(b.area) - Math.abs(a.area))[0] : null;
   put('steps/panel/stephdr', hdr(sr)); put('steps/panel/profile', big ? head.concat(['#', '#Layer features', '#', 'S P 0'], odbContour(big.ell ? ellipsePts(big.ell, opt.ellN || 48) : big.pts, 0, 0, C), ['SE']) : rectProfile(pb));
   layers.forEach((ly, li) => put('steps/panel/layers/' + ly.name + '/features', featFile(panel[li])));
+  const symHalfC = new Map();
   for (const g of steps) {
-    // 스텝 외형: 요소 좌표의 둘레 상자(대략)
-    const b = [Infinity, Infinity, -Infinity, -Infinity], re = /^(?:L|P|OB|OS|OC) (-?[\d.]+) (-?[\d.]+)/gm, k = inch ? 25.4 : 1;
-    for (const arr of g.lines) for (const t of arr) { let m; re.lastIndex = 0; while ((m = re.exec(t))) { const x = +m[1] * k, y = +m[2] * k; if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; } }
+    // 스텝 외형: 요소의 둘레 상자(대략). 패드·배선은 심벌 크기(반폭·반높이)만큼 넓힌다 — 좌표만 보면 패드 하나짜리 스텝의 외형이 크기 0인 점이 된다.
+    const b = [Infinity, Infinity, -Infinity, -Infinity], re = /^(?:OB|OS|OC) (-?[\d.]+) (-?[\d.]+)/gm, reF = /^(L|P) (-?[\d.]+) (-?[\d.]+)(?: (-?[\d.]+) (-?[\d.]+))? $/, k = inch ? 25.4 : 1, su = inch ? 0.0254 : 0.001;
+    const grow = (x, y, hx, hy) => { if (x - hx < b[0]) b[0] = x - hx; if (x + hx > b[2]) b[2] = x + hx; if (y - hy < b[1]) b[1] = y - hy; if (y + hy > b[3]) b[3] = y + hy; };
+    const symHalf = nm => { let h = symHalfC.get(nm); if (h) return h; let m; h = [0, 0];
+      if ((m = /^r([\d.]+)$/.exec(nm))) h = [m[1] * su / 2, m[1] * su / 2];
+      else if ((m = /^(?:rect|oval|el)([\d.]+)x([\d.]+)(?:xr[\d.]+)?$/.exec(nm))) h = [m[1] * su / 2, m[2] * su / 2];
+      else for (const u of usr.values()) if (u.name === nm) { for (const q of u.pts) { h[0] = Math.max(h[0], Math.abs(q.x !== undefined ? q.x : q[0])); h[1] = Math.max(h[1], Math.abs(q.y !== undefined ? q.y : q[1])); } break; }
+      symHalfC.set(nm, h); return h; };
+    for (const arr of g.lines) for (const t of arr) {
+      const a = t.split(ODB_SEP), f = a.length === 3 ? reF.exec(a[0]) : null;
+      if (f) { const h = symHalf(a[1]); grow(+f[2] * k, +f[3] * k, h[0], h[1]); if (f[4] !== undefined) grow(+f[4] * k, +f[5] * k, h[0], h[1]); continue; }
+      let m; re.lastIndex = 0; while ((m = re.exec(t))) grow(+m[1] * k, +m[2] * k, 0, 0);
+    }
     if (!isFinite(b[0])) { b[0] = b[1] = 0; b[2] = b[3] = 1; }
+    if (!(b[2] - b[0] > 0)) { b[0] -= 0.0005; b[2] += 0.0005; } if (!(b[3] - b[1] > 0)) { b[1] -= 0.0005; b[3] += 0.0005; } // 그래도 크기 0이면(알 수 없는 심벌) 넓이 없는 외형이 되지 않게
     put('steps/' + g.name + '/stephdr', hdr()); put('steps/' + g.name + '/profile', rectProfile(b));
     layers.forEach((ly, li) => put('steps/' + g.name + '/layers/' + ly.name + '/features', featFile(g.lines[li])));
   }

@@ -13,6 +13,7 @@ async function one(label, dxfText, layers, extra, expectSteps) {
   for (const units of ['inch', 'mm']) for (const steps of [true, false]) {
     const t = Date.now(), odb = buildOdb(R, base, { job: 'test', units, steps, apTol: 0.0001, ellN: 48 }), c = checkOdb(odb, R);
     check('ODB++ ' + units + (steps ? ' 스텝' : ' 평면') + ' 다시 읽기 대조', c.ok, '요소 ' + c.total + ' 빠짐 ' + c.miss + ' 남음 ' + c.extra + ' 오류 ' + c.errors + ' | 스텝 ' + odb.steps.length + '종 ' + odb.nInst + '곳 (반복 줄 ' + odb.nSr + ') | ' + (odb.bytes / 1e6).toFixed(2) + 'MB ' + (Date.now() - t) + 'ms' + (c.at ? ' @' + c.at.map(v => v.toFixed(3)) : '') + (odb.noStepWhy ? ' [' + odb.noStepWhy + ']' : ''));
+    if (steps) { const zero = []; for (const [nm, body] of odb.files) { if (!/^steps\/(?!panel\/).+\/profile$/.test(nm)) continue; const xy = String(body).split('\n').filter(l => /^O[BS] /.test(l)).map(l => l.split(' ').slice(1, 3).map(Number)), xs = xy.map(q => q[0]), ys = xy.map(q => q[1]); if (!(Math.max(...xs) - Math.min(...xs) > 0 && Math.max(...ys) - Math.min(...ys) > 0)) zero.push(nm); } if (odb.steps.length) check('  스텝 외형 넓이가 0이 아님', !zero.length, zero.slice(0, 4).join(' ')); }
     if (steps && expectSteps) check('  스텝으로 묶임', odb.steps.length > 0 && odb.nInst >= expectSteps, odb.steps.slice(0, 6).map(s => s.name + '×' + s.count).join(' '));
     if (steps && units === 'inch') last = { odb, R };
   }
@@ -123,6 +124,23 @@ async function one(label, dxfText, layers, extra, expectSteps) {
     const oR = buildOdb(RR, bR, { job: 'test', units: 'mm', steps: true, apTol: 0.0001, ellN: 48 }), cR = checkOdb(oR, RR);
     const fR = oR.steps.length ? oR.files.get('steps/' + oR.steps[0].name + '/layers/l1/features').split('\n').filter(l => /^[LPS] /.test(l)).map(l => / N /.test(l) ? 'N' : 'P').join('') : '';
     check('블록 기준으로 12곳이 스텝 하나, 빈 곳은 바깥 동박 뒤·섬 앞', cR.ok && oR.mode === 'block' && oR.steps.length === 1 && oR.steps[0].count === 12 && /^P+NP+$/.test(fR), '방식 ' + oR.mode + ' | ' + oR.steps.map(s => s.name + '×' + s.count).join(' ') + ' | 순서 ' + fR + ' | 요소 ' + cR.total + ' 빠짐 ' + cR.miss + ' 남음 ' + cR.extra);
+  }
+  // 패드 하나짜리 블록 배열: 스텝 외형(profile)이 크기 0인 점이 되면 안 된다(요소 좌표만이 아니라 심벌 크기까지 넣는다). 중심이 원점인 사각 패드 0.3×0.08
+  {
+    const ob = [], wb = (c, v) => ob.push(String(c), String(v));
+    wb(0, 'SECTION'); wb(2, 'BLOCKS'); wb(0, 'BLOCK'); wb(8, '0'); wb(2, 'ONEPAD'); wb(70, 0); wb(10, 0); wb(20, 0); wb(30, 0); wb(3, 'ONEPAD');
+    wb(0, 'POLYLINE'); wb(8, 'COPPER'); wb(66, 1); wb(70, 1); for (const p of [[-0.15, -0.04], [0.15, -0.04], [0.15, 0.04], [-0.15, 0.04]]) { wb(0, 'VERTEX'); wb(8, 'COPPER'); wb(10, p[0]); wb(20, p[1]); } wb(0, 'SEQEND');
+    wb(0, 'ENDBLK'); wb(0, 'ENDSEC'); wb(0, 'SECTION'); wb(2, 'ENTITIES');
+    wb(0, 'INSERT'); wb(8, '0'); wb(2, 'ONEPAD'); wb(10, 5); wb(20, 5); wb(70, 2); wb(71, 5); wb(44, 3); wb(45, 0.16);
+    wb(0, 'ENDSEC'); wb(0, 'EOF');
+    const bP = buildBase(parseDxf(ob.join('\n')), 'auto', true), RP = await convertAll(bP, cfg({ COPPER: 'cu1' }));
+    console.log('\n== 패드 하나짜리 블록 2×5: 스텝 외형');
+    for (const units of ['mm', 'inch']) {
+      const oP = buildOdb(RP, bP, { job: 'test', units, steps: true, apTol: 0.0001, ellN: 48 }), cP = checkOdb(oP, RP), k = units === 'inch' ? 25.4 : 1;
+      const pf = oP.steps.length ? String(oP.files.get('steps/' + oP.steps[0].name + '/profile')) : '', xy = pf.split('\n').filter(l => /^O[BS] /.test(l)).map(l => l.split(' ').slice(1, 3).map(Number));
+      const xs = xy.map(q => q[0] * k), ys = xy.map(q => q[1] * k), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+      check(units + ': 스텝 하나 10곳, 외형 = 패드 크기 0.3 × 0.08', cP.ok && oP.steps.length === 1 && oP.steps[0].count === 10 && Math.abs(w - 0.3) < 1e-4 && Math.abs(h - 0.08) < 1e-4, '스텝 ' + oP.steps.map(s2 => s2.name + '×' + s2.count).join(' ') + ' | 외형 ' + w.toFixed(5) + ' × ' + h.toFixed(5));
+    }
   }
   {
     console.log('\n== ODB++ 층 이름 바꾸기 · 따로 출력하는 레이어');
