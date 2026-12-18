@@ -34,8 +34,10 @@ fs.writeFileSync(path.join(out, 'giant.dxf'), o.join('\n'));
       let far = 0; for (let c = 0; c < q.n; c++) if (Math.hypot(q.xs[c] - q.rx, q.ys[c] - q.ry) > Math.hypot(q.xs[far] - q.rx, q.ys[far] - q.ry)) far = c;
       const X = q.xs[far] - ox, Y = q.ys[far] - oy; await wait(); const whole = px(X + 1.4, Y + 0.6);
       V.cx = X + 1.5; V.cy = Y + 1.5; V.scale = 150; window.dispatchEvent(new Event('resize')); await wait();
-      return { n: q.n, far: Math.hypot(q.xs[far] - q.rx, q.ys[far] - q.ry), whole, pad: px(X + 0.6, Y + 0.6), trace: px(X + 1.4, Y + 0.6), gap: px(X + 1.5, Y + 1.8) }; });
-    check('미리보기: 대표에서 먼 자리에도 그려짐(패널 전체)', r.far > 50 && r.whole > 75 && r.pad > 150 && r.trace > 150 && r.gap < 75, JSON.stringify(r));
+      const r = { n: q.n, far: Math.hypot(q.xs[far] - q.rx, q.ys[far] - q.ry), whole, pad: px(X + 0.6, Y + 0.6), trace: px(X + 1.4, Y + 0.6), gap: px(X + 1.5, Y + 1.8) };
+      V.scale = 14; window.dispatchEvent(new Event('resize')); await wait(); // 중간 배율: 같은 칸을 도장으로 찍는 구간
+      r.midPad = px(X + 0.6, Y + 0.6); r.midGap = px(X + 1.5, Y + 1.8); r.midNear = px(X + 0.6 - 3.2 * 5, Y + 0.6 - 3.0 * 4); r.stamped = !!(S.result && window.__app.gvStat && window.__app.gvStat()); return r; });
+    check('미리보기: 대표에서 먼 자리에도 그려짐(패널 전체)', r.far > 50 && r.whole > 75 && r.pad > 150 && r.trace > 150 && r.gap < 75 && r.midPad > 150 && r.midNear > 150 && r.midGap < 75 && r.stamped, JSON.stringify(r));
     await page.screenshot({ path: path.join(shots, 'giant_far_cell.png') });
     await page.click('#btnFit').catch(() => {}); await page.waitForTimeout(400);
   }

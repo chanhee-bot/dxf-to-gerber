@@ -1,6 +1,7 @@
 // ODB++ 출력 검증: 변환 → ODB++ 쓰기 → 다시 읽어 Gerber 결과와 요소별 대조.
 // 사용: node test/run_odb.js [dxf 파일]   (파일을 주면 그 도면으로, 없으면 예제 도면 + 블록 배열 도면)
 const fs = require('fs'), path = require('path'), vm = require('vm'), zlib = require('zlib'), cp = require('child_process');
+const TAR = process.platform === 'win32' ? require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar'; // 윈도우: Git Bash의 tar는 'E:\\…'를 원격 호스트로 읽어 실패하므로 윈도우에 든 tar를 쓴다
 const html = fs.readFileSync(path.join(__dirname, '..', 'DXF_to_Gerber.html'), 'utf8');
 vm.runInThisContext(/<script>([\s\S]*)<\/script>/.exec(html)[1], { filename: 'DXF_to_ODB.js' });
 let fails = 0; const check = (name, cond, info) => { if (!cond) fails++; console.log((cond ? '  ok   ' : '  FAIL ') + name + (info ? '  ' + info : '')); };
@@ -165,7 +166,7 @@ async function one(label, dxfText, layers, extra, expectSteps) {
   for (const [nm, r] of [['odb_example', ex], ['odb_cells', r2]]) {
     const tgz = path.join(out, nm + '.tgz'); fs.writeFileSync(tgz, zlib.gzipSync(Buffer.from(makeTar(r.odb.files, r.odb.job))));
     const dir = path.join(out, nm); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
-    let ok = true, msg = ''; try { cp.execFileSync('tar', ['xzf', tgz, '-C', dir]); const m = fs.readFileSync(path.join(dir, r.odb.job, 'matrix', 'matrix'), 'utf8'); ok = m.includes('STEP {') && fs.existsSync(path.join(dir, r.odb.job, 'steps', 'panel', 'layers', r.odb.layers[0], 'features')); msg = r.odb.files.size + '개 파일'; } catch (e) { ok = false; msg = String(e).slice(0, 120); }
+    let ok = true, msg = ''; try { cp.execFileSync(TAR, ['xzf', tgz, '-C', dir]); const m = fs.readFileSync(path.join(dir, r.odb.job, 'matrix', 'matrix'), 'utf8'); ok = m.includes('STEP {') && fs.existsSync(path.join(dir, r.odb.job, 'steps', 'panel', 'layers', r.odb.layers[0], 'features')); msg = r.odb.files.size + '개 파일'; } catch (e) { ok = false; msg = String(e).slice(0, 120); }
     check(nm + '.tgz 풀기', ok, msg);
   }
   { // 같은 내용은 스텝 하나로(oneStep): 이름 하나에 반복 줄 여러 개

@@ -1,5 +1,6 @@
 // ODB++ 빌드의 브라우저 동작 확인: 예제 도면 → ODB++ .tgz/.zip 내려받기 → 풀어서 구조 확인. 스크린샷은 test/shots/odb_*.png
 const { chromium } = require('playwright');
+const TAR = process.platform === 'win32' ? require('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar'; // 윈도우: Git Bash의 tar는 'E:\\…'를 원격 호스트로 읽어 실패하므로 윈도우에 든 tar를 쓴다
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const root = path.join(__dirname, '..'), shots = path.join(__dirname, 'shots'), out = path.join(__dirname, 'out');
 fs.mkdirSync(shots, { recursive: true }); fs.mkdirSync(out, { recursive: true });
@@ -25,7 +26,7 @@ let fails = 0; const check = (name, cond, info) => { if (!cond) fails++; console
     const f = path.join(out, 'b_' + dl.suggestedFilename()); await dl.saveAs(f);
     const dir = path.join(out, 'b_odb' + ext.replace('.', '_')); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
     let ok = false, info = '';
-    try { if (ext === '.tgz') cp.execFileSync('tar', ['xzf', f, '-C', dir]); else cp.execFileSync('unzip', ['-q', f, '-d', dir]); const job = fs.readdirSync(dir)[0]; ok = fs.existsSync(path.join(dir, job, 'matrix', 'matrix')) && fs.existsSync(path.join(dir, job, 'steps', 'panel', 'stephdr')) && fs.existsSync(path.join(dir, job, 'misc', 'info')); info = dl.suggestedFilename() + ' ' + (fs.statSync(f).size / 1e3).toFixed(1) + 'KB, 작업 ' + job; } catch (e) { info = String(e).slice(0, 150); }
+    try { if (ext === '.tgz') cp.execFileSync(TAR, ['xzf', f, '-C', dir]); else cp.execFileSync('unzip', ['-q', f, '-d', dir]); const job = fs.readdirSync(dir)[0]; ok = fs.existsSync(path.join(dir, job, 'matrix', 'matrix')) && fs.existsSync(path.join(dir, job, 'steps', 'panel', 'stephdr')) && fs.existsSync(path.join(dir, job, 'misc', 'info')); info = dl.suggestedFilename() + ' ' + (fs.statSync(f).size / 1e3).toFixed(1) + 'KB, 작업 ' + job; } catch (e) { info = String(e).slice(0, 150); }
     check('ODB++ ' + ext + ' 내려받아 풀기', dl.suggestedFilename().endsWith('_odb' + ext) && ok, info);
     const msg = await page.textContent('#odbMsg');
     check('  다시 읽기 대조 일치 표시', msg.includes('모두 Gerber 결과와 일치'), msg.slice(0, 160));

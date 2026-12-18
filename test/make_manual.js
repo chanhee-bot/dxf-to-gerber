@@ -59,10 +59,10 @@ async function shots(browser) {
   await mark([{ sel: '#drop', n: 1, at: 'tr' }, { sel: '#fileMsg', n: 2, at: 'tr' }]);
   await snap('03_file_card', await box(CARD(1), 14)); await unmark();
   { const c = await box('header', 0); c.x = c.width - 620; c.width = 620; await snap('02_fileinfo', c); }
-  await snap('04_options', await box(CARD(2)));
-  await scrollTo(CARD(3));
+  await snap('04_options', await box(CARD(3)));
+  await scrollTo(CARD(2));
   await mark([{ sel: '#layerTbl', n: 1 }, { sel: '#btnConvert', n: 2, at: 'bl' }, { sel: '#applyMsg', n: 3, at: 'tr' }]);
-  await snap('05_layers', await union([CARD(3), '#applyCard'])); await unmark();
+  await snap('05_layers', await union([CARD(2), '#applyCard'])); await unmark();
   await page.evaluate(() => document.getElementById('left').scrollTop = 0);
   await scrollTo('#applyCard'); await mark([{ sel: '#dirtyBar', n: 1, at: 'tr' }, { sel: '#btnConvert', n: 1, at: 'tr' }]);
   await snap('06_before_convert'); await unmark();
@@ -76,7 +76,7 @@ async function shots(browser) {
   await snap('08_apply_done', await box('#applyCard'));
   await page.evaluate(() => document.getElementById('left').scrollTop = 1e5);
   await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '[id="file_xc:L1_TOP"]', n: 2, at: 'tl' }, { sel: '[id="mir_xc:L1_TOP"]', n: 3, at: 'tl', pad: 6 }, { sel: '[id="dl_xc:L1_TOP"]', n: 4, at: 'tr' }, { sel: '#btnZip', n: 5, at: 'bl' }]);
-  await snap('09_output_gerber', await box(CARD(5))); await unmark();
+  await snap('09_output_gerber', await box(CARD(4))); await unmark();
   await snap('10_toolbar', await box('#toolbar', 0));
   await snap('11_legend', await box('#legend', 0));
   await snap('12_summary', await box(RCARD(1)));
@@ -125,7 +125,7 @@ async function shots(browser) {
   await page.click('#pop button[data-role=trace]'); await done(); await wait(300);
   await snapW('23_popup_changed', bb, true);
   await page.evaluate(() => document.getElementById('right').scrollTop = 1e5);
-  await snap('24_overrides', await box(RCARD(4)));
+  await snap('24_overrides', await box(RCARD(5)));
   await page.click('#ovBox button'); await done(); await wait(200);
   await page.evaluate(() => document.getElementById('right').scrollTop = 0);
   await page.keyboard.press('Escape');
@@ -184,7 +184,7 @@ async function shots(browser) {
   await page.evaluate(() => { document.querySelectorAll('#apBox details').forEach((d, i) => { d.open = i === 0; }); document.querySelector('#right .card:nth-of-type(3)').scrollIntoView({ block: 'start' }); }); await wait(200);
   { const c = await box(RCARD(3)); c.height = Math.min(c.height, 330); await snap('36_apertures', c); }
   await page.evaluate(() => document.getElementById('right').scrollTop = 1e5); await wait(200);
-  await snap('37_ignored', await box(RCARD(5)));
+  await snap('37_ignored', await box(RCARD(6)));
   await page.evaluate(() => document.getElementById('right').scrollTop = 0);
 
   // 10. ODB++
@@ -196,7 +196,7 @@ async function shots(browser) {
   await dl.path(); await wait(500);
   await page.evaluate(() => document.getElementById('left').scrollTop = 1e5); await wait(200);
   await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '#oOdbUnit', n: 2, at: 'l' }, { sel: '#oOdbStep', n: 3, at: 'tr', pad: 6 }, { sel: '#oOdbMin', n: 4, at: 'l' }, { sel: '#oOdbArc', n: 4, at: 'tr', pad: 6 }, { sel: '#btnOdbTgz', n: 5, at: 'bl' }, { sel: '#odbMsg', n: 6, at: 'tr' }]);
-  await snap('38_output_odb', await box(CARD(5))); await unmark();
+  await snap('38_output_odb', await box(CARD(4))); await unmark();
   const odbText = await page.evaluate(() => document.getElementById('odbMsg').innerText);
   fs.writeFileSync(path.join(__dirname, 'out', 'manual_odb_msg.txt'), odbText);
 
