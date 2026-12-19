@@ -31,7 +31,7 @@ const fp = process.argv[2] || ['/usr/share/fonts/truetype/liberation/LiberationS
   await zoomText('font_1_outline.png');
   await page.reload(); await page.waitForTimeout(500);
   check('다시 열어도 글꼴이 기억됨', /쓰는 글꼴/.test(await page.textContent('#fontMsg')), (await page.textContent('#fontMsg')).slice(0, 60));
-  await page.click('#btnFontClr'); check('글꼴 지움', (await page.textContent('#fontMsg')).includes('글꼴 없음'));
+  await page.click('#btnSet'); await page.click('#btnFontClr'); await page.click('#setClose'); check('글꼴 지움', (await page.textContent('#fontMsg')).includes('글꼴 없음'));
   check('글꼴을 지우면 글자 선폭 칸이 다시 보임', await page.isVisible('#oTextPct'));
   check('콘솔 오류 없음', errors.length === 0, errors.join(' | ').slice(0, 300));
   await browser.close(); console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과'); process.exit(fails ? 1 : 0);
