@@ -143,7 +143,7 @@ async function shots(browser) {
   await page.keyboard.press('Escape'); await page.uncheck('#vBox');
 
   // 6. 안쪽 폴리선: (옵션을 끄고) 지정 전 → 빈 곳. 옵션은 기본 켜짐이라 여기서만 끈다
-  await page.uncheck('#oAllVoid'); await wait(200); await page.click('#btnConvert'); await done(); await wait(300);
+  await page.click('#btnSet'); await page.uncheck('#oAllVoid'); await page.click('#setClose'); await wait(200); await page.click('#btnConvert'); await done(); await wait(300);
   bb = [15.3, 29.4, 22.7, 34.6]; await zoom(bb);
   await snapW('27_nested_before', bb);
   await page.click('#warnBox .item[data-wtype=nested]'); await page.waitForSelector('#pop button[data-void=true]');
@@ -155,7 +155,7 @@ async function shots(browser) {
   await snapW('29_nested_void', bb);
   await page.evaluate(() => { const S = window.__app.S; for (const k in S.voids) delete S.voids[k]; });
   // 번갈아 옵션
-  await page.check('#oAllVoid'); await wait(200);
+  await page.click('#btnSet'); await page.check('#oAllVoid'); await page.click('#setClose'); await wait(200);
   await page.click('#btnConvert'); await done(); await wait(300);
   bb = [23.7, 4.2, 27.3, 7.8]; await zoom(bb); await snapW('30_alternate', bb);
 
@@ -171,13 +171,13 @@ async function shots(browser) {
   await page.selectOption('#vColor', 'kind'); await wait(200);
 
   // 8. 설정을 바꾼 뒤(변환 대기)
-  await page.fill('#oOutW', '0.2'); await page.dispatchEvent('#oOutW', 'change'); await wait(300);
+  await page.evaluate(() => { document.getElementById('oOutW').value = '0.2'; }); await page.dispatchEvent('#oOutW', 'change'); await wait(300);
   await scrollTo('#applyCard');
   await mark([{ sel: '#dirtyBar', n: 1, at: 'tr' }, { sel: '#applyCard', n: 2, at: 'tr' }]);
   await snap('34_dirty'); await unmark();
   await page.click('#btnConvert'); await done(); await wait(300);
   await snap('35_apply_partial', await box('#applyCard'));
-  await page.fill('#oOutW', '0.1'); await page.dispatchEvent('#oOutW', 'change'); await page.click('#btnConvert'); await done();
+  await page.evaluate(() => { document.getElementById('oOutW').value = '0.1'; }); await page.dispatchEvent('#oOutW', 'change'); await page.click('#btnConvert'); await done();
 
   // 9. 오른쪽 아래 목록
   await page.evaluate(() => document.getElementById('right').scrollTop = 1e5); await wait(200);
