@@ -71,7 +71,7 @@ const check = (name, cond, info) => { if (!cond) fails++; console.log((cond ? ' 
   await page.screenshot({ path: path.join(shots, '6_void.png') });
 
   // 옵션: 매크로 대신 영역, 원점, 반전
-  await page.click('#btnSet'); check('톱니 단추로 설정창 열림', await page.isVisible('#oGrid') && await page.isVisible('#btnFont'));
+  await page.click('#btnSet'); check('톱니 단추로 설정창 열림', await page.isVisible('#oRatio') && await page.isVisible('#oGrid') && await page.isVisible('#oOutW') && await page.isVisible('#btnFont'));
   await page.screenshot({ path: path.join(shots, 'settings.png') });
   await page.check('#oNoMacro'); await done();
   check('매크로 대신 영역', await page.evaluate(() => !window.__app.S.result.layers[0].text.includes('%AM')));
@@ -137,7 +137,7 @@ const check = (name, cond, info) => { if (!cond) fails++; console.log((cond ? ' 
     const stamp = () => page.evaluate(() => { const R = window.__app.S.result; return R ? R.layers.map(l => l.target + ':' + (l.reused ? 'keep' : 'new')).join(' ') : 'none'; });
     const gb = () => page.evaluate(() => window.__app.S.result.layers.find(l => l.target === 'xm:SM_TOP').text.length);
     const before = await gb();
-    await page.fill('#oOutW', '0.2'); await page.dispatchEvent('#oOutW', 'change'); await page.waitForTimeout(300);
+    await page.evaluate(() => { document.getElementById('oOutW').value = '0.2'; }); await page.dispatchEvent('#oOutW', 'change'); await page.waitForTimeout(300);
     check('옵션을 바꿔도 바로 변환하지 않음(안내 표시, 내려받기 잠금)', (await page.isVisible('#dirtyBar')) && (await page.isDisabled('[id="dl_xc:L1_TOP"]')) && (await page.isDisabled('#btnZip')) && (await page.evaluate(() => window.__app.S.result.layers.find(l => l.target === 'xo:OUTLINE').text.includes('C,0.1*'))), await page.textContent('#applyMsg'));
     await page.uncheck('#layerTbl input[data-layer="SM_BOT"]'); await page.waitForTimeout(200);
     check('레이어 지정을 바꿔도 바로 변환하지 않음', (await page.evaluate(() => window.__app.S.result.layers.length)) === 5);
@@ -154,7 +154,7 @@ const check = (name, cond, info) => { if (!cond) fails++; console.log((cond ? ' 
     check('눌러 바꾸기는 바로 반영, 그 층만 다시 변환', (await stamp()) === 'xc:L1_TOP:new xc:L2_BOT:keep xm:SM_TOP:keep xo:OUTLINE:keep', await stamp());
     await page.click('#pop button[data-role=auto]'); await done(); await page.keyboard.press('Escape');
     // 설정이 바뀐 채로 눌러 바꾸면 바뀐 설정은 아직 반영되지 않는다
-    await page.fill('#oOutW', '0.1'); await page.dispatchEvent('#oOutW', 'change'); await page.waitForTimeout(200);
+    await page.evaluate(() => { document.getElementById('oOutW').value = '0.1'; }); await page.dispatchEvent('#oOutW', 'change'); await page.waitForTimeout(200);
     await page.mouse.click(a[0], a[1]); await page.waitForSelector('#pop button[data-role=trace]'); await page.click('#pop button[data-role=trace]'); await done(); await page.waitForTimeout(200);
     check('설정이 바뀐 상태에서 눌러 바꿔도 미적용 설정은 그대로 대기', (await page.isVisible('#dirtyBar')) && (await page.evaluate(() => window.__app.S.result.layers.find(l => l.target === 'xo:OUTLINE').text.includes('C,0.2*'))));
     await page.click('#pop button[data-role=auto]'); await done(); await page.keyboard.press('Escape');

@@ -95,7 +95,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 </head>
 <body>
 <header>
-  <h1>DXF → Gerber / ODB++ 변환기</h1><span id="build"></span><span id="fileInfo"></span><button id="btnSet" type="button" title="설정: 형상 비교·조리개, 글자 글꼴">⚙ 설정</button>
+  <h1>DXF → Gerber / ODB++ 변환기</h1><span id="build"></span><span id="fileInfo"></span><button id="btnSet" type="button" title="설정: 패드·배선 판정, 형상 비교·조리개, 외형·글자·열린 선, 글자 글꼴">⚙ 설정</button>
 </header>
 <main>
 <section id="left">
@@ -119,17 +119,6 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       <select id="oUnit" title="자동: DXF의 $INSUNITS 값을 따르고, 없으면 mm로 봅니다."><option value="auto">자동 (없으면 mm)</option><option value="mm">mm</option><option value="inch">inch</option></select>
       <label for="oOrigin">원점</label>
       <select id="oOrigin"><option value="ll" selected>전체 좌측 하단 = 0,0</option><option value="dxf">DXF 좌표 그대로</option></select>
-      <div class="grp">패드·배선 판정</div>
-      <label for="oRatio">패드 판정 비율 (긴 변÷짧은 변 이하)</label><input type="number" id="oRatio" value="4" min="1" step="0.5">
-      <label for="oTouchPad" title="비율이 기준을 넘는 길쭉한 사각형이라도, 자기보다 좁은 객체(배선)가 변에 맞닿아 있으면 패드로 봅니다. 끄면 비율만으로 판정해 그런 사각형은 배선이 됩니다.">더 좁은 객체가 맞닿으면 패드로 보기</label><input type="checkbox" id="oTouchPad" checked>
-      <label for="oAllVoid" title="동박 안의 폴리선은 빈 곳, 그 안은 다시 동박… 처럼 바깥 객체와 반대로 번갈아 처리합니다. 객체마다 눌러서 바꿀 수 있습니다.">안쪽 폴리선을 빈 곳·동박 번갈아</label><input type="checkbox" id="oAllVoid" checked>
-      <label for="oPadCut" title="패드와 배선이 한 닫힌 폴리선으로 그려져 있으면, 네 모서리가 직각인 사각 패드(0/90°)를 떼어 내 플래시로 냅니다. 남은 부분은 배선으로 복원합니다.">배선과 합쳐진 사각 패드 떼어내기</label><input type="checkbox" id="oPadCut" checked>
-      <div class="grp">외형·글자·열린 선</div>
-      <label for="oOutW">외형 선폭 (mm)</label><input type="number" id="oOutW" value="0.1" min="0.001" step="0.05">
-      <label for="oTextOn" title="TEXT·MTEXT·속성 글자를 출력합니다. 설정(⚙)에서 트루타입 글꼴(.ttf)을 불러오면 그 글꼴의 글자 윤곽을 그대로 채워진 영역으로 냅니다(굵기·모양이 캐드와 같음). 글꼴을 불러오지 않으면 변환기 안의 단순한 획 글꼴(영문·숫자·기호)로 그려 선으로 냅니다(위치·높이는 같지만 모양이 다름).">TEXT·MTEXT 글자 내기</label><input type="checkbox" id="oTextOn" checked>
-      <label for="oTextPct" id="lblTextPct" title="글꼴을 불러오지 않았을 때 쓰는 내장 획 글꼴의 선 굵기입니다. 글꼴 파일을 불러오면 글자를 윤곽 그대로 채워 내므로 이 칸은 숨겨집니다.">글자 선폭 (내장 획 글꼴, 높이의 %)</label><input type="number" id="oTextPct" value="10" min="1" max="50" step="1">
-      <label for="oOpenOn" title="오토캐드에서 분해한 글자처럼, 동박·면 규칙 층의 열린 선(선·호·열린 폴리선)을 둥근 조리개 선으로 냅니다. 끄면 무시 목록에 남습니다. 선 규칙 층은 이 옵션과 상관없이 선으로 냅니다.">동박·면 층의 열린 선을 선으로 내기</label><input type="checkbox" id="oOpenOn" checked>
-      <label for="oOpenW">열린 선 선폭 (mm)</label><input type="number" id="oOpenW" value="0.1" min="0.001" step="0.05">
       <div class="grp">큰 도면</div>
       <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 미리보기에는 대표 칸의 결과를 모든 자리에 놓아 패널 전체가 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
       <label for="oGiantBy" title="칸 단위 변환에서 칸을 나누는 기준. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
@@ -188,6 +177,11 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="setDlg"><div class="box">
   <div class="hd"><b>설정</b><span class="muted">한 번 정하면 거의 바꾸지 않는 항목</span><button id="setClose" type="button">닫기</button></div>
   <div class="opts">
+      <div class="grp">패드·배선 판정</div>
+      <label for="oRatio">패드 판정 비율 (긴 변÷짧은 변 이하)</label><input type="number" id="oRatio" value="4" min="1" step="0.5">
+      <label for="oTouchPad" title="비율이 기준을 넘는 길쭉한 사각형이라도, 자기보다 좁은 객체(배선)가 변에 맞닿아 있으면 패드로 봅니다. 끄면 비율만으로 판정해 그런 사각형은 배선이 됩니다.">더 좁은 객체가 맞닿으면 패드로 보기</label><input type="checkbox" id="oTouchPad" checked>
+      <label for="oAllVoid" title="동박 안의 폴리선은 빈 곳, 그 안은 다시 동박… 처럼 바깥 객체와 반대로 번갈아 처리합니다. 객체마다 눌러서 바꿀 수 있습니다.">안쪽 폴리선을 빈 곳·동박 번갈아</label><input type="checkbox" id="oAllVoid" checked>
+      <label for="oPadCut" title="패드와 배선이 한 닫힌 폴리선으로 그려져 있으면, 네 모서리가 직각인 사각 패드(0/90°)를 떼어 내 플래시로 냅니다. 남은 부분은 배선으로 복원합니다.">배선과 합쳐진 사각 패드 떼어내기</label><input type="checkbox" id="oPadCut" checked>
       <div class="grp">형상 비교·조리개</div>
       <label for="oGrid">형상 비교 격자 (mm)</label><input type="number" id="oGrid" value="0.002" min="0.0005" step="0.001">
       <label for="oThr">형상 차이 경고 기준 (mm)</label><input type="number" id="oThr" value="0.005" min="0.0005" step="0.001">
@@ -195,6 +189,12 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       <label for="oEllN">타원 다각형 분할 수</label><input type="number" id="oEllN" value="48" min="12" max="360" step="4">
       <label for="oNoMacro">매크로(AM) 대신 영역으로 내기</label><input type="checkbox" id="oNoMacro">
       <label for="oFillPoly" title="꺾임 R 배선의 모서리 채움 영역은 호(G02/G03)로 적어 파일을 줄입니다. CAM이 영역 안의 호를 잘못 읽으면 켜세요.">채움 영역의 호를 꺾은선으로 내기</label><input type="checkbox" id="oFillPoly">
+      <div class="grp">외형·글자·열린 선</div>
+      <label for="oOutW">외형 선폭 (mm)</label><input type="number" id="oOutW" value="0.1" min="0.001" step="0.05">
+      <label for="oTextOn" title="TEXT·MTEXT·속성 글자를 출력합니다. 아래에서 트루타입 글꼴(.ttf)을 불러오면 그 글꼴의 글자 윤곽을 그대로 채워진 영역으로 냅니다(굵기·모양이 캐드와 같음). 글꼴을 불러오지 않으면 변환기 안의 단순한 획 글꼴(영문·숫자·기호)로 그려 선으로 냅니다(위치·높이는 같지만 모양이 다름).">TEXT·MTEXT 글자 내기</label><input type="checkbox" id="oTextOn" checked>
+      <label for="oTextPct" id="lblTextPct" title="글꼴을 불러오지 않았을 때 쓰는 내장 획 글꼴의 선 굵기입니다. 글꼴 파일을 불러오면 글자를 윤곽 그대로 채워 내므로 이 칸은 숨겨집니다.">글자 선폭 (내장 획 글꼴, 높이의 %)</label><input type="number" id="oTextPct" value="10" min="1" max="50" step="1">
+      <label for="oOpenOn" title="오토캐드에서 분해한 글자처럼, 동박·면 규칙 층의 열린 선(선·호·열린 폴리선)을 둥근 조리개 선으로 냅니다. 끄면 무시 목록에 남습니다. 선 규칙 층은 이 옵션과 상관없이 선으로 냅니다.">동박·면 층의 열린 선을 선으로 내기</label><input type="checkbox" id="oOpenOn" checked>
+      <label for="oOpenW">열린 선 선폭 (mm)</label><input type="number" id="oOpenW" value="0.1" min="0.001" step="0.05">
       <div class="grp">글자 글꼴</div>
       <div style="grid-column:1/-1;border:1px solid #d5dbe5;border-radius:4px;padding:5px 6px;background:#fafbfd">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b title="도면의 글자와 같은 트루타입 글꼴 파일(.ttf)을 불러오면 글자 윤곽을 그대로 냅니다. 굵은 Arial이면 C:\Windows\Fonts 의 arialbd.ttf(Arial 굵게)입니다. 한 번 불러오면 이 PC의 브라우저에 기억됩니다.">글자 글꼴(트루타입)</b>
@@ -208,7 +208,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-0800';
+const BUILD = '1221-1000';
 
 /* ================================================================
  * 1. 기하 기본
