@@ -53,10 +53,6 @@ fs.writeFileSync(path.join(out, 'giant.dxf'), o.join('\n'));
   check('ODB++ 결과: 칸 단위·표본 일치·요소 수', /칸 단위 변환/.test(msg) && /표본 칸 대조[^:]*: 모두 일치/.test(msg) && /요소 15,000개, 형식 오류 없음/.test(msg), msg.slice(0, 200));
   check('스텝으로 반복 배치(파일이 작음)', /스텝 \d+개/.test(msg) && z.length < 30000, (msg.match(/스텝 \d+개[^:]*: [^<]{0,60}/) || [''])[0] + ' zip ' + z.length + 'B');
   await page.screenshot({ path: path.join(shots, 'giant_odb.png') });
-  // 옵션을 끄면 전부 펼쳐 변환한다
-  await page.uncheck('#oGiant'); await page.evaluate(() => { document.getElementById('oGiant').dispatchEvent(new Event('change')); });
-  await page.click('#btnConvert'); await done();
-  check('옵션을 끄면 전부 펼쳐 변환', await page.evaluate(() => !window.__app.S.base.giant && window.__app.S.base.shapes.length === 15000 && window.__app.S.result.layers[0].shapes.length >= 9000));
   check('콘솔 오류 없음', errors.length === 0, errors.join(' | ').slice(0, 300));
   await browser.close();
   console.log(fails ? '\n실패 ' + fails + '건' : '\n모두 통과'); process.exit(fails ? 1 : 0);

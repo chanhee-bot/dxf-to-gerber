@@ -33,7 +33,7 @@ const check = (name, cond, info) => { if (!cond) fails++; console.log((cond ? ' 
   const g = fs.readFileSync(await d1.path(), 'utf8');
   check('층 내려받기', d1.suggestedFilename() === 'example_L2_BOT.gbr' && g.includes('G04 LAYER L2_BOT*') && g.includes('D03*') && g.trim().endsWith('M02*'), d1.suggestedFilename());
   // ODB++: 층 이름 칸
-  await page.selectOption('#oFormat', 'odb'); await page.selectOption('#oOdbUnit', 'mm');
+  await page.selectOption('#oFormat', 'odb');
   await page.click('#btnConvert'); await done();
   const vis = await page.$$eval('#outTbl thead th', a => a.filter(t => t.offsetParent).map(t => t.textContent));
   check('ODB++에서는 "ODB++ 층 이름" 칸이 보이고 파일 이름·내려받기는 숨김', vis.join('|') === '출력|ODB++ 층 이름|좌우 반전', vis.join('|'));

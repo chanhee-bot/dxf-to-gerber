@@ -190,11 +190,10 @@ async function shots(browser) {
   // 10. ODB++
   await page.selectOption('#oFormat', 'odb'); await wait(300);
   await page.click('#btnConvert'); await done(); await wait(300);
-  await page.selectOption('#oOdbUnit', 'mm');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnOdbTgz')]);
   await dl.path(); await wait(500);
   await page.evaluate(() => document.getElementById('left').scrollTop = 1e5); await wait(200);
-  await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '#oOdbUnit', n: 2, at: 'l' }, { sel: '#oOdbArc', n: 4, at: 'tr', pad: 6 }, { sel: '#btnOdbTgz', n: 5, at: 'bl' }, { sel: '#odbMsg', n: 6, at: 'tr' }]);
+  await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '#btnOdbTgz', n: 5, at: 'bl' }, { sel: '#odbMsg', n: 6, at: 'tr' }]);
   await snap('38_output_odb', await box(CARD(4))); await unmark();
   const odbText = await page.evaluate(() => document.getElementById('odbMsg').innerText);
   fs.writeFileSync(path.join(__dirname, 'out', 'manual_odb_msg.txt'), odbText);

@@ -95,7 +95,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 </head>
 <body>
 <header>
-  <h1>DXF → Gerber / ODB++ 변환기</h1><span id="build"></span><span id="fileInfo"></span><button id="btnSet" type="button" title="설정: 패드·배선 판정, 형상 비교·조리개, 외형·글자·열린 선, 글자 글꼴">⚙ 설정</button>
+  <h1>DXF → Gerber / ODB++ 변환기</h1><span id="build"></span><span id="fileInfo"></span><button id="btnSet" type="button" title="설정: 패드·배선 판정, 형상 비교·Gerber 호환, 외형·글자·열린 선, 글자 글꼴">⚙ 설정</button>
 </header>
 <main>
 <section id="left">
@@ -114,14 +114,9 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
   <div class="card">
     <h2>3. 옵션</h2>
     <div class="opts">
-      <div class="grp">도면</div>
-      <label for="oUnit">도면 단위</label>
-      <select id="oUnit" title="자동: DXF의 $INSUNITS 값을 따르고, 없으면 mm로 봅니다."><option value="auto">자동 (없으면 mm)</option><option value="mm">mm</option><option value="inch">inch</option></select>
       <label for="oOrigin">원점</label>
       <select id="oOrigin"><option value="ll" selected>전체 좌측 하단 = 0,0</option><option value="dxf">DXF 좌표 그대로</option></select>
-      <div class="grp">큰 도면</div>
-      <label for="oGiant" title="출력할 도형이 30만 개를 넘는 도면(블록 배열 등 같은 칸이 수만 번 반복되는 도면)은 전부 펼쳐 변환하면 메모리가 모자랍니다. 켜 두면 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다. 미리보기에는 대표 칸의 결과를 모든 자리에 놓아 패널 전체가 보이고, 출력은 ODB++만 됩니다.">큰 도면은 칸 단위로 변환 (도형 30만 개 이상)</label><input type="checkbox" id="oGiant" checked>
-      <label for="oGiantBy" title="칸 단위 변환에서 칸을 나누는 기준. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
+      <label for="oGiantBy" title="출력할 도형이 30만 개를 넘는 큰 도면은 반복되는 칸을 찾아 종류마다 대표 칸 하나만 변환하고, ODB++에서 그 결과를 스텝으로 반복 배치합니다(출력은 ODB++만). 이 칸은 그때 칸을 나누는 기준입니다. 캐드 블록: 도형이 직접 든 블록 삽입(ARRAYRECT 배열의 항목 등) 하나가 칸 하나, 스텝 이름도 블록 이름을 따릅니다. 도형 간격: 도형이 놓인 간격(피치)에서 격자를 찾아 나눕니다(블록 없이 그린 도면용). 자동: 캐드 블록을 먼저 해 보고 안 되면 도형 간격.">큰 도면의 칸을 나누는 기준</label><select id="oGiantBy"><option value="auto">자동 (캐드 블록 먼저)</option><option value="block">캐드 블록</option><option value="pitch">도형 간격</option></select>
     </div>
   </div>
   <div class="card" id="applyCard">
@@ -140,11 +135,6 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
     <div id="giantOut" class="muted" style="display:none;margin-top:8px;line-height:1.5"><b style="color:#b45309">칸 단위로 변환한 큰 도면입니다.</b> 출력 형식을 ODB++로 바꿔 내려받으세요(Gerber는 전체를 펼쳐야 해서 지원하지 않습니다).</div>
     <div id="gerberOut" style="margin-top:8px"><button id="btnZip" class="primary" disabled>전체 zip 내려받기</button> <span class="muted">층별 파일은 위 표의 "내려받기"</span></div>
     <div id="odbOut" style="display:none">
-    <div class="opts" style="margin-top:8px">
-      <label for="oOdbUnit" title="inch: 단위 표시 없이 inch·mil로 적는 옛 형식(7.0). 오래된 CAM도 읽습니다. mm: UNITS=MM을 적는 8.1 형식.">단위·형식</label>
-      <select id="oOdbUnit"><option value="mm" selected>mm (8.1)</option><option value="inch">inch (7.0, 옛 형식)</option></select>
-      <label for="oOdbArc" title="영역(모서리 채움·대체 영역·회전 패드 심벌)의 호를 짧은 직선 여러 개로 바꿔 적습니다(차이 0.0002mm 이하). CoreCAM은 영역 안의 호를 0.001mm쯤의 선분 수백 개로 쪼개 읽어서(Import 보고서의 Sectorize Arc) 호가 많으면 불러오기가 끝나지 않으므로 켜 두는 것을 권합니다. 끄면 호(OC)로 적습니다.">영역의 호를 꺾은선으로 적기</label><input type="checkbox" id="oOdbArc" checked>
-    </div>
     <div style="margin-top:8px"><button id="btnOdbTgz" class="primary" disabled>ODB++ 내려받기 (.tgz)</button> <button id="btnOdbZip" disabled>ODB++ (.zip)</button></div>
     <div id="odbMsg" class="muted" style="margin-top:6px;line-height:1.5">변환 결과(선·플래시·영역)를 ODB++ 폴더 구조로 적습니다. 만든 뒤 다시 읽어 변환 결과와 요소 하나하나 대조합니다. 층 이름·좌우 반전은 위 표를 따릅니다. 작업 이름은 DXF 파일 이름에서 나옵니다.</div>
     </div>
@@ -182,11 +172,8 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
       <label for="oTouchPad" title="비율이 기준을 넘는 길쭉한 사각형이라도, 자기보다 좁은 객체(배선)가 변에 맞닿아 있으면 패드로 봅니다. 끄면 비율만으로 판정해 그런 사각형은 배선이 됩니다.">더 좁은 객체가 맞닿으면 패드로 보기</label><input type="checkbox" id="oTouchPad" checked>
       <label for="oAllVoid" title="동박 안의 폴리선은 빈 곳, 그 안은 다시 동박… 처럼 바깥 객체와 반대로 번갈아 처리합니다. 객체마다 눌러서 바꿀 수 있습니다.">안쪽 폴리선을 빈 곳·동박 번갈아</label><input type="checkbox" id="oAllVoid" checked>
       <label for="oPadCut" title="패드와 배선이 한 닫힌 폴리선으로 그려져 있으면, 네 모서리가 직각인 사각 패드(0/90°)를 떼어 내 플래시로 냅니다. 남은 부분은 배선으로 복원합니다.">배선과 합쳐진 사각 패드 떼어내기</label><input type="checkbox" id="oPadCut" checked>
-      <div class="grp">형상 비교·조리개</div>
-      <label for="oGrid">형상 비교 격자 (mm)</label><input type="number" id="oGrid" value="0.002" min="0.0005" step="0.001">
+      <div class="grp">형상 비교·Gerber 호환</div>
       <label for="oThr">형상 차이 경고 기준 (mm)</label><input type="number" id="oThr" value="0.005" min="0.0005" step="0.001">
-      <label for="oApTol">조리개 공유 허용 오차 (mm)</label><input type="number" id="oApTol" value="0.0001" min="0.000001" step="0.0001">
-      <label for="oEllN">타원 다각형 분할 수</label><input type="number" id="oEllN" value="48" min="12" max="360" step="4">
       <label for="oNoMacro">매크로(AM) 대신 영역으로 내기</label><input type="checkbox" id="oNoMacro">
       <label for="oFillPoly" title="꺾임 R 배선의 모서리 채움 영역은 호(G02/G03)로 적어 파일을 줄입니다. CAM이 영역 안의 호를 잘못 읽으면 켜세요.">채움 영역의 호를 꺾은선으로 내기</label><input type="checkbox" id="oFillPoly">
       <div class="grp">외형·글자·열린 선</div>
@@ -208,7 +195,7 @@ summary{cursor:pointer;font-weight:700;padding:3px 0}
 <div id="busy"><div id="busyMsg">변환 중…</div></div>
 <script>
 'use strict';
-const BUILD = '1221-1000';
+const BUILD = '1221-1100';
 
 /* ================================================================
  * 1. 기하 기본
@@ -3392,11 +3379,11 @@ if (typeof document !== 'undefined') (function () {
     loadText(text, name);
   }
   const keepNow = () => new Set(Object.keys(S.layerTarget).filter(n => S.layerTarget[n] && S.layerTarget[n] !== 'none'));
-  function mkBase(keep) { return buildBase(S.dxf, $('oUnit').value, $('oFormat').value === 'odb', S.font || null, keep); }
+  function mkBase(keep) { return buildBase(S.dxf, 'auto', $('oFormat').value === 'odb', S.font || null, keep); }
   function rebuildBase(fresh) {
     if (!S.dxf) return;
     // 먼저 개수만 센다. 큰 도면(객체 S.giantMin개 이상)은 여기서 멈추고, 변환할 때 출력할 레이어만 펼친다(전부 펼치면 브라우저 메모리가 모자람)
-    S.base = buildBase(S.dxf, $('oUnit').value, false, S.font || null, new Set());
+    S.base = buildBase(S.dxf, 'auto', false, S.font || null, new Set());
     S.lean = S.base.nSkip >= S.giantMin;
     if (!S.lean) S.base = mkBase(null);
     const b = S.base, stem = S.fileName.replace(/\.[^.]*$/, '') || 'output';
@@ -3472,7 +3459,7 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- 변환 ---------- */
   function cfgNow() {
     const num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : d; };
-    return { layers: Object.assign({}, S.layerTarget), files: Object.assign({}, S.files), mirror: Object.assign({}, S.mirror), origin: $('oOrigin').value, ratio: num('oRatio', 4), touchPad: $('oTouchPad').checked, grid: num('oGrid', 0.002), thr: num('oThr', 0.005), apTol: num('oApTol', 0.0001), noMacro: $('oNoMacro').checked, ellN: Math.max(12, Math.round(num('oEllN', 48))), allVoid: $('oAllVoid').checked, padCut: $('oPadCut').checked, outW: num('oOutW', 0.1), textOn: $('oTextOn').checked, textPct: num('oTextPct', 10), openOn: $('oOpenOn').checked, openW: num('oOpenW', 0.1), fillPoly: $('oFillPoly').checked, sizeRoles: Object.assign({}, S.sizeRoles), overrides: S.overrides, voids: S.voids };
+    return { layers: Object.assign({}, S.layerTarget), files: Object.assign({}, S.files), mirror: Object.assign({}, S.mirror), origin: $('oOrigin').value, ratio: num('oRatio', 4), touchPad: $('oTouchPad').checked, grid: 0.002, thr: num('oThr', 0.005), apTol: 0.0001, noMacro: $('oNoMacro').checked, ellN: 48, allVoid: $('oAllVoid').checked, padCut: $('oPadCut').checked, outW: num('oOutW', 0.1), textOn: $('oTextOn').checked, textPct: num('oTextPct', 10), openOn: $('oOpenOn').checked, openW: num('oOpenW', 0.1), fillPoly: $('oFillPoly').checked, sizeRoles: Object.assign({}, S.sizeRoles), overrides: S.overrides, voids: S.voids };
   }
   // 설정(레이어 지정·옵션·반전)은 바꿔도 바로 변환하지 않고 '변환'을 눌렀을 때 한 번에 반영한다.
   function updateApply(info) {
@@ -3502,7 +3489,7 @@ if (typeof document !== 'undefined') (function () {
     let info = '', planned = false;
     try {
       if (!applied) { // 큰 도면: 반복되는 칸을 찾아 대표 칸만 남긴 작은 도면으로 바꾼다(레이어 지정이 바뀌면 다시 찾는다)
-        const want = $('oGiant').checked, gkey = JSON.stringify([S.layerTarget, cfg.textOn, $('oGiantBy').value]);
+        const want = true, gkey = JSON.stringify([S.layerTarget, cfg.textOn, $('oGiantBy').value]);
         const kp = S.lean ? keepNow() : null, kkey = kp ? [...kp].sort().join('\n') : null;
         if ((S.base.reduced && (!want || S.giantKey !== gkey)) || (S.lean && S.base.keepKey !== kkey)) { $('busyMsg').textContent = S.lean ? '출력할 레이어를 펼치는 중…' : '도면을 다시 펼치는 중…'; await new Promise(r => setTimeout(r, 20)); S.base = null; S.base = mkBase(kp); S.result = null; S.overrides = {}; S.voids = {}; cfg.overrides = S.overrides; cfg.voids = S.voids; V.sels = []; closePop(); }
         if (!S.base.reduced) {
@@ -3949,7 +3936,7 @@ if (typeof document !== 'undefined') (function () {
     if (S.dxf) { S.overrides = {}; S.voids = {}; rebuildBase(false); } // 글자가 도형으로 바뀌어 객체 번호가 달라진다
     return true;
   }
-  // 설정창: 형상 비교·조리개, 글자 글꼴
+  // 설정창: 형상 비교·Gerber 호환, 글자 글꼴
   const setOpen = on => $('setDlg').classList.toggle('open', on);
   $('btnSet').onclick = () => setOpen(true); $('setClose').onclick = () => setOpen(false);
   $('setDlg').addEventListener('mousedown', ev => { if (ev.target === $('setDlg')) setOpen(false); });
@@ -3971,13 +3958,13 @@ if (typeof document !== 'undefined') (function () {
   }
   try { const s = localStorage.getItem(FONT_KEY); if (s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); S.font = parseTtf(u.buffer); S.fontSaved = true; } } catch (e) { S.font = null; }
   fontStatus();
-  $('oUnit').onchange = () => rebuildBase(false);
+  
   // 출력 형식: Gerber / ODB++. ODB++에서 스텝 묶기를 쓰면 블록 경계에서 외곽선을 잘라야 해서 도면을 다시 펼친다(객체 번호가 바뀌므로 눌러서 바꾼 것은 지운다)
   const applyFormat = () => { const odb = $('oFormat').value === 'odb'; $('gerberOut').style.display = odb ? 'none' : ''; $('odbOut').style.display = odb ? '' : 'none'; $('outTbl').classList.toggle('odb', odb); };
   const reformat = () => { applyFormat(); if (S.dxf) { S.overrides = {}; S.voids = {}; rebuildBase(false); } };
   $('oFormat').onchange = reformat;
   applyFormat();
-  for (const id of ['oOrigin', 'oRatio', 'oTouchPad', 'oGrid', 'oThr', 'oApTol', 'oEllN', 'oNoMacro', 'oFillPoly', 'oAllVoid', 'oPadCut', 'oOutW', 'oTextOn', 'oTextPct', 'oOpenOn', 'oOpenW', 'oGiant', 'oGiantBy']) $(id).addEventListener('change', () => { if (id === 'oTextOn' || id === 'oOpenOn') renderIgnored(); markDirty(id === 'oOrigin'); });
+  for (const id of ['oOrigin', 'oRatio', 'oTouchPad', 'oThr', 'oNoMacro', 'oFillPoly', 'oAllVoid', 'oPadCut', 'oOutW', 'oTextOn', 'oTextPct', 'oOpenOn', 'oOpenW', 'oGiantBy']) $(id).addEventListener('change', () => { if (id === 'oTextOn' || id === 'oOpenOn') renderIgnored(); markDirty(id === 'oOrigin'); });
   $('btnConvert').onclick = () => convert(); $('dirtyBar').onclick = () => convert();
   $('oAuto').onchange = () => { if ($('oAuto').checked && S.dirty) convert(); };
   $('coreN').textContent = CORES > 1 ? ' (' + CORES + '개)' : ' (코어 1개라 쓰지 않음)';
@@ -3992,7 +3979,7 @@ if (typeof document !== 'undefined') (function () {
     bs.forEach(b => b.disabled = true); msg.className = 'muted'; msg.textContent = 'ODB++ 만드는 중…';
     await new Promise(r => setTimeout(r, 30));
     try {
-      const t0 = performance.now(), odb = buildOdb(S.result, S.base, { job: stem, units: $('oOdbUnit').value, steps: true, minRep: 2, arcPoly: $('oOdbArc').checked, oneStep: true, names: S.odbNames, apTol: cfgNow().apTol, ellN: cfgNow().ellN });
+      const t0 = performance.now(), odb = buildOdb(S.result, S.base, { job: stem, units: 'mm', steps: true, minRep: 2, arcPoly: true, oneStep: true, names: S.odbNames, apTol: cfgNow().apTol, ellN: cfgNow().ellN });
       msg.textContent = 'ODB++ 다시 읽어 대조하는 중…'; await new Promise(r => setTimeout(r, 30));
       const c = checkOdb(odb, S.result);
       let h = '작업 이름 <b>' + esc(odb.job) + '</b> · 층 ' + esc(odb.layers.join(', ')) + ' · ' + odb.units + ' · 파일 ' + odb.files.size + '개 · ' + (odb.bytes / 1e6).toFixed(2) + 'MB(압축 전)<br>';
