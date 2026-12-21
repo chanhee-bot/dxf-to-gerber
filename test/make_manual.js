@@ -60,29 +60,39 @@ async function shots(browser) {
   await snap('03_file_card', await box(CARD(1), 14)); await unmark();
   { const c = await box('header', 0); c.x = c.width - 620; c.width = 620; await snap('02_fileinfo', c); }
   await snap('04_options', await box(CARD(3)));
+  await page.click('#btnSet'); await wait(200);
+  await page.evaluate(() => { document.querySelectorAll('#setDlg .grp').forEach((g, i) => { g.id = '__g' + i; }); document.getElementById('fontMsg').parentElement.id = 'fontGrp'; });
+  await mark([0, 1, 2, 3].map(i => ({ sel: '#__g' + i, n: i + 1, at: 'l', box: false })));
+  await snap('04a_settings', await box('#setDlg .box', 30)); await unmark();
+  await page.click('#setClose'); await wait(200);
+  await mark([{ sel: '#btnSet', n: 1, at: 'bl' }]);
+  { const c = await box('header', 0); c.x = c.width - 620; c.width = 620; c.height += 14; await snap('04c_setbtn', c); } await unmark();
   await scrollTo(CARD(2));
-  await mark([{ sel: '#layerTbl', n: 1 }, { sel: '#btnConvert', n: 2, at: 'bl' }, { sel: '#applyMsg', n: 3, at: 'tr' }]);
-  await snap('05_layers', await union([CARD(2), '#applyCard'])); await unmark();
-  await page.evaluate(() => document.getElementById('left').scrollTop = 0);
+  await snap('05_layers', await box(CARD(2)));
+  await page.evaluate(() => document.getElementById('leftScroll').scrollTop = 0);
   await scrollTo('#applyCard'); await mark([{ sel: '#dirtyBar', n: 1, at: 'tr' }, { sel: '#btnConvert', n: 1, at: 'tr' }]);
   await snap('06_before_convert'); await unmark();
 
   // 3. 변환
   await page.click('#btnConvert'); await done(); await wait(400);
-  await page.evaluate(() => document.getElementById('left').scrollTop = 0);
+  await page.evaluate(() => document.getElementById('leftScroll').scrollTop = 0);
   await mark([{ sel: '#toolbar', n: 1, pad: -2, at: 'bl' }, { sel: '#cvWrap', n: 2, pad: -3, at: 'tl' }, { sel: '#legend', n: 3, pad: -2, at: 'tl' }, { sel: RCARD(1), n: 4, at: 'tl' }, { sel: RCARD(2), n: 5, at: 'tl' }]);
   await snap('07_converted'); await unmark();
   await scrollTo('#applyCard');
   await snap('08_apply_done', await box('#applyCard'));
-  await page.evaluate(() => document.getElementById('left').scrollTop = 1e5);
+  await page.evaluate(() => document.getElementById('leftScroll').scrollTop = 1e5);
   await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '[id="file_xc:L1_TOP"]', n: 2, at: 'tl' }, { sel: '[id="mir_xc:L1_TOP"]', n: 3, at: 'tl', pad: 6 }, { sel: '[id="dl_xc:L1_TOP"]', n: 4, at: 'tr' }, { sel: '#btnZip', n: 5, at: 'bl' }]);
-  await snap('09_output_gerber', await box(CARD(4))); await unmark();
+  await snap('09_output_gerber', await box(CARD(5))); await unmark();
   await snap('10_toolbar', await box('#toolbar', 0));
   await snap('11_legend', await box('#legend', 0));
   await snap('12_summary', await box(RCARD(1)));
   await page.evaluate(() => { document.querySelectorAll('#warnBox .list').forEach(l => l.style.maxHeight = '74px'); });
   await snap('13_warnings', await box(RCARD(2)));
   await page.evaluate(() => { document.querySelectorAll('#warnBox .list').forEach(l => l.style.maxHeight = ''); });
+  await page.evaluate(() => document.querySelector('#right .card:nth-of-type(4)').scrollIntoView({ block: 'start' })); await wait(200);
+  await mark([{ sel: '#szBox select', n: 1, at: 'tr' }, { sel: '#szBox button', n: 2, at: 'bl' }]);
+  { const c = await box(RCARD(4)); c.height = Math.min(c.height, 420); await snap('39_sizes', c); } await unmark();
+  await page.evaluate(() => document.getElementById('right').scrollTop = 0);
 
   // 4. 미리보기 확대
   const cvClip = () => box('#cvWrap', 0);
@@ -105,12 +115,12 @@ async function shots(browser) {
       await page.setInputFiles('#fontFile', fp); await wait(600);
       await page.click('#btnConvert'); await done(); await wait(300);
       await showOnly(['xc:L1_TOP', 'xo:OUTLINE']); await zoom(bb); await snapW('20b_text_font', bb);
-      await page.evaluate(() => { document.getElementById('fontMsg').parentElement.id = 'fontGrp'; document.getElementById('fontGrp').scrollIntoView({ block: 'center' }); }); await wait(200);
+      await page.click('#btnSet'); await wait(200);
       await mark([{ sel: '#btnFont', n: 1, at: 'tl' }, { sel: '#fontMsg', n: 2, at: 'tr' }, { sel: '#btnFontClr', n: 3, at: 'br' }]);
-      await snap('04b_font', await union(['label[for=oTextOn]', '#fontGrp', 'label[for=oOpenOn]'], 10)); await unmark();
-      await page.click('#btnFontClr'); await wait(600);
+      await snap('04b_font', await union(['#__g2', '#fontGrp'], 12)); await unmark();
+      await page.click('#btnFontClr'); await wait(600); await page.click('#setClose'); await wait(200);
       await page.click('#btnConvert'); await done(); await wait(300);
-      await page.evaluate(() => document.getElementById('left').scrollTop = 0);
+      await page.evaluate(() => document.getElementById('leftScroll').scrollTop = 0);
       await showOnly(['xc:L1_TOP', 'xo:OUTLINE']);
     } }
   bb = [7, 30.3, 12.5, 31.7]; await zoom(bb); await snapW('21_narrow', bb);
@@ -192,14 +202,42 @@ async function shots(browser) {
   await page.click('#btnConvert'); await done(); await wait(300);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnOdbTgz')]);
   await dl.path(); await wait(500);
-  await page.evaluate(() => document.getElementById('left').scrollTop = 1e5); await wait(200);
-  await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '#btnOdbTgz', n: 5, at: 'bl' }, { sel: '#odbMsg', n: 6, at: 'tr' }]);
-  await snap('38_output_odb', await box(CARD(4))); await unmark();
+  await page.evaluate(() => document.getElementById('leftScroll').scrollTop = 1e5); await wait(200);
+  await mark([{ sel: '#oFormat', n: 1, at: 'l' }, { sel: '[id="odbn_xc:L1_TOP"]', n: 2, at: 'tr' }, { sel: '#btnOdbTgz', n: 3, at: 'bl' }, { sel: '#odbMsg', n: 4, at: 'tr' }]);
+  await snap('38_output_odb', await box(CARD(5))); await unmark();
   const odbText = await page.evaluate(() => document.getElementById('odbMsg').innerText);
   fs.writeFileSync(path.join(__dirname, 'out', 'manual_odb_msg.txt'), odbText);
 
   if (errors.length) console.log('페이지 오류:', errors);
   await page.close();
+
+  // 11. 큰 도면(칸 단위 변환): 기준(30만 개)을 낮춰 작은 블록 배열 도면으로 찍는다
+  { const o = [], w = (c, v) => o.push(String(c), String(v)), rc = (l, x0, y0, x1, y1) => { w(0, 'LWPOLYLINE'); w(8, l); w(90, 4); w(70, 1); for (const q of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { w(10, q[0]); w(20, q[1]); } };
+    w(0, 'SECTION'); w(2, 'BLOCKS'); w(0, 'BLOCK'); w(8, '0'); w(2, 'PIXEL'); w(70, 0); w(10, 0); w(20, 0); w(30, 0); w(3, 'PIXEL');
+    rc('L1_TOP', 0.3, 0.3, 0.9, 0.9); rc('L1_TOP', 2.0, 0.3, 2.6, 0.9); rc('L1_TOP', 0.9, 0.5, 2.0, 0.7); rc('SM_TOP', 0.25, 0.25, 0.95, 0.95); rc('SM_TOP', 1.95, 0.25, 2.65, 0.95);
+    w(0, 'ENDBLK'); w(0, 'ENDSEC'); w(0, 'SECTION'); w(2, 'ENTITIES');
+    w(0, 'INSERT'); w(8, '0'); w(2, 'PIXEL'); w(10, 20); w(20, 30); w(70, 60); w(71, 50); w(44, 3.2); w(45, 3.0);
+    w(0, 'ENDSEC'); w(0, 'EOF');
+    const gf = path.join(__dirname, 'out', 'manual_giant.dxf'); fs.writeFileSync(gf, o.join('\n'));
+    const pg = await browser.newPage({ viewport: { width: 1680, height: 1000 }, deviceScaleFactor: 2, acceptDownloads: true });
+    await pg.goto(url(path.join(root, 'DXF_to_Gerber.html')));
+    await pg.evaluate(() => { window.__app.S.giantMin = 5000; });
+    const fin = () => pg.waitForFunction(() => window.__app.S.result && !window.__app.S.busy && !window.__app.S.dirty, null, { timeout: 120000 });
+    const cut = async (name, sel, pad) => { const b = await pg.locator(sel).first().boundingBox(), p = pad == null ? 8 : pad; await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(img, name + '.png'), clip: { x: Math.max(0, b.x - p), y: Math.max(0, b.y - p), width: b.width + 2 * p, height: b.height + 2 * p } }); console.log('  ' + name + '.png'); };
+    await pg.setInputFiles('#file', gf); await pg.waitForTimeout(500);
+    await cut('40_giant_read', '#left .card:nth-of-type(1)', 14);
+    await pg.click('#btnConvert'); await fin(); await pg.waitForTimeout(600);
+    await pg.screenshot({ path: path.join(img, '41_giant.png') }); console.log('  41_giant.png');
+    await cut('42_giant_sum', '#right .card:nth-of-type(1)');
+    await pg.evaluate(() => { document.getElementById('leftScroll').scrollTop = 1e5; }); await pg.waitForTimeout(200);
+    await cut('43_giant_gerber', '#left .card:nth-of-type(5)');
+    await pg.selectOption('#oFormat', 'odb'); await pg.click('#btnConvert'); await fin();
+    const [d2] = await Promise.all([pg.waitForEvent('download'), pg.click('#btnOdbTgz')]); await d2.path();
+    await pg.waitForFunction(() => /다시 읽기/.test(document.getElementById('odbMsg').textContent), null, { timeout: 60000 });
+    await pg.evaluate(() => { document.getElementById('leftScroll').scrollTop = 1e5; }); await pg.waitForTimeout(300);
+    await cut('44_giant_odb', '#left .card:nth-of-type(5)');
+    fs.writeFileSync(path.join(__dirname, 'out', 'manual_giant_msg.txt'), await pg.evaluate(() => document.getElementById('fileMsg').innerText + '\n----\n' + document.getElementById('sumBox').innerText + '\n----\n' + document.getElementById('odbMsg').innerText));
+    await pg.close(); }
 }
 
 // PDF에서 쪽 번호 찾기: Chromium이 넣는 책갈피(/Outlines)의 제목 순서 → 쪽
