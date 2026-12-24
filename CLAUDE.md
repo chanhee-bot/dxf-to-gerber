@@ -617,3 +617,4 @@ Gerber 출력은 그대로 있고, "5. ODB++ 출력"이 더해진 빌드. 변환
 - `test/make_manual.js`: 새 화면 구조에 맞춤(`#leftScroll`, 출력 카드는 왼쪽 다섯째 div, 글꼴 사진은 설정창을 열고). 새 사진 `04a_settings`·`04c_setbtn`·`39_sizes`·`40_giant_read`~`44_giant_odb`. 칸 단위 변환 사진은 기준(`S.giantMin`)을 5000으로 낮추고 PIXEL 60×50 블록 배열(`test/out/manual_giant.dxf`)로 찍는다.
 - 겪은 것: ① `.pair` 안에 폭을 안 준 figure가 있으면 긴 캡션이 쪽 폭을 넘겨, 크롬이 PDF 전체를 줄여 찍는다(글자가 10pt → 6.9pt, 29쪽으로 나옴). figure에 `style="width:…mm"`를 준다. 쪽 수가 갑자기 줄면 이것부터 의심. ② PDF를 다른 프로그램이 열고 있으면 쓰기가 실패한다. ③ 이 PC에는 PDF를 그림으로 바꿀 도구가 없어 pymupdf를 임시 폴더에 `pip install --target`으로 받아 썼다(저장소 밖).
 - 같은 날 사용자 요청으로 **main에 반영**하고, 설명서 PDF를 chanheelee@dwchem.co.kr로 메일로 보냈다(mimeType `application/pdf`).
+- 2026-12-24 사용자 요청으로 이 PC에 poppler 26.09.0을 설치했다(`winget install oschwartz10612.Poppler`, 사용자 범위). 설명서 쪽 확인은 이제 `pdftoppm -r 60 -png docs/DXF_to_Gerber_Manual.pdf <출력 앞머리>`로 한다(pymupdf 임시 설치는 필요 없음). 새 셸에서 안 잡히면 PATH를 다시 읽는다.
